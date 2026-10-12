@@ -1,0 +1,16 @@
+{
+  "recommendations": [
+    // Core Python & Tooling
+    "ms-python.python",
+    "ms-python.debugpy",
+    "charliermarsh.ruff",
+    "astral-sh.ty-vscode",
+    "usernamehw.errorlens",
+
+    // Configuration & Database
+    "tamasfe.even-better-toml",
+    "ms-azuretools.vscode-docker",
+    "mtxr.sqltools",
+    "mtxr.sqltools-driver-pg"
+  ]
+}

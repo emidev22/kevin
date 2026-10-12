@@ -1,0 +1,50 @@
+{
+  // 1. Python Environment & UV Resolution
+  "python.defaultInterpreterPath": "${workspaceFolder}/.venv/bin/python",
+  "python.analysis.autoImportCompletions": true,
+  "python.terminal.activateEnvironment": true,
+
+  // 2. Python Formatting & Linting (Ruff)
+  "[python]": {
+    "editor.defaultFormatter": "charliermarsh.ruff",
+    "editor.formatOnSave": true,
+    "editor.codeActionsOnSave": {
+      "source.fixAll.ruff": "explicit",
+      "source.organizeImports.ruff": "explicit"
+    }
+  },
+
+  // 3. TOML Formatting (pyproject.toml / alembic.ini)
+  "[toml]": {
+    "editor.defaultFormatter": "tamasfe.even-better-toml",
+    "editor.formatOnSave": true
+  },
+
+  // 4. Clean File Nesting (Declutters the sidebar)
+  "explorer.fileNesting.enabled": true,
+  "explorer.fileNesting.expand": false,
+  "explorer.fileNesting.patterns": {
+    "pyproject.toml": "uv.lock, .python-version, alembic.ini, .ruff_cache",
+    "docker-compose.yml": "Dockerfile, .dockerignore, .env, .env.*"
+  },
+
+  // 5. Hide Build & Cache Clutter from File Tree
+  "files.exclude": {
+    "**/__pycache__": true,
+    "**/.pytest_cache": true,
+    "**/.ruff_cache": true
+  },
+
+  // 6. ErrorLens Display Tuning (Pairs with Ruff & ty)
+  "errorLens.enabledDiagnosticLevels": ["error", "warning"],
+  "errorLens.delay": 150,
+  "errorLens.gutterIconsEnabled": true,
+
+  // 7. Testing (Pytest configuration)
+  "python.testing.pytestEnabled": true,
+  "python.testing.pytestArgs": ["tests"],
+
+  // 8. SQLTools (Postgres Connection Helper)
+  "sqltools.useNodeRuntime": true,
+  "todoSidebar.activeFile": "ROADMAP.md"
+}

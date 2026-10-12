@@ -1,0 +1,56 @@
+# ==============================================================================
+# Kevin Project .gitignore
+# ==============================================================================
+
+# Byte-compiled / optimized / runtime files
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# Environments & uv
+.venv/
+env/
+venv/
+ENV/
+# NOTE: Do NOT ignore `uv.lock`. It must be committed for applications.
+
+# Secrets & Environment Variables
+.env
+.env.*
+!.env.example
+
+# Tooling, Linters & Typecheckers
+.ruff_cache/
+.pytest_cache/
+.coverage
+htmlcov/
+.mypy_cache/
+.pytype/
+.ty/
+
+# Databases & Local Volume Mounts (Docker / SQLite)
+postgres_data/
+pgdata/
+*.sqlite3
+*.db
+
+# Build & Distribution artifacts
+build/
+dist/
+*.egg-info/
+
+# Operating System
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# IDE & Editors (VS Code)
+# Preserves workspace settings while ignoring local state
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+!.vscode/launch.json
+.idea/
+*.sublime-project
+*.sublime-workspace
