@@ -4,89 +4,81 @@ A phased delivery plan for the Spacemarch MMOTTRPG Discord Operations Bot.
 
 ---
 
-## Phase 0: Foundations & Infrastructure ✅
-
+## Phase 0: Foundations & Infrastructure ✅ [COMPLETE]
 - [x] Python 3.14 + `uv` package manager setup
 - [x] Docker & Docker Compose setup for local PostgreSQL 16
 - [x] Async SQLModel engine & session dependency injection
 - [x] Async Alembic migration pipeline configured
 - [x] Discord bot gateway connection & instant dev guild slash command sync
-- [x] Baseline `/hello` and `/ping` diagnostic command operational
+- [x] Baseline `/hello` diagnostic command operational
 - [x] Ruff linting, formatting, and strict type checking rules configured
 
 ---
 
-## Phase 1: Core Character & Player Ledger Engine 🚧
-
-- [ ] Player & Actor Models
-  - [ ] Implement `src/models/actor.py` (supporting Primary PC, Eidolons, Companions, and Drones).
-  - [ ] Build character snapshot `JSONB` caching for SF2e skills and proficiencies.
-- [ ] Foundry REST Client
-  - [ ] Build `src/controllers/foundry_controller.py` with `httpx`.
-  - [ ] Implement folder-discovery query (`Spacemarch Players/<Player>/Active`).
-  - [ ] Implement `/character register` and `/character sync` slash commands.
-- [ ] Player Ledger Subsystem
-  - [ ] Implement `src/models/transaction.py` (`CreditTransaction`).
-  - [ ] Implement `src/controllers/ledger_controller.py` with atomic balance updates.
-  - [ ] Implement Forum creation helper to spawn `#player-ledgers` threads.
-  - [ ] Build the pinned living dossier embed and receipt dispatch mechanism.
-  - [ ] Add `[ Jump to Source ]` button and `[ Add Note ]` modal to receipts.
-
----
-
-## Phase 2: SF2e Rules & Dice Engine 🎲
-
-- [ ] Modifier Stacking Logic
-  - [ ] Implement pure calculation function for PF2e/SF2e formula:
-    $$\text{Check} = d20 + \text{Attribute} + \text{Proficiency} + \max(\text{Typed Bonuses}) - \min(\text{Typed Penalties})$$
-  - [ ] Fortune & Misfortune 1-to-1 cancellation logic.
-  - [ ] Secret roll visibility routing (ephemeral vs GM-only).
-- [ ] Interactive Roll UI
-  - [ ] Build `/roll check:<skill>` slash command with auto-complete.
-  - [ ] Build post-roll adjustment bar (`[+1 Circ]`, `[-1 Circ]`, `[Reroll Fortune]`).
+## Phase 1: In-Database Characters & Ledger Engine 🚧 [CURRENT]
+- [ ] Data Models:
+  - [ ] Implement `src/models/actor.py` (Character linked to Player, optional `foundry_actor_id`, `actor_type`).
+  - [ ] Implement `src/models/transaction.py` (`CreditTransaction` append-only ledger).
+  - [ ] Run Alembic migrations for new models.
+- [ ] Player & Character Management:
+  - [ ] Slash command: `/player register` (Initializes Player record).
+  - [ ] Slash command / Modal: `/character create` (Creates in-database PC).
+  - [ ] Slash command: `/character list` and `/character view` (Displays character sheet embed).
+- [ ] Player Ledger Subsystem (`#player-ledgers`):
+  - [ ] Service to provision player's dedicated forum thread.
+  - [ ] Pinned living dossier card embed with current credits and character stats.
+  - [ ] Slash command: `/ledger balance` and `/ledger history`.
+  - [ ] Transaction service with atomic scalar balance updates + receipt dispatch to thread.
+  - [ ] Receipt UI: `[ Add Note ]` modal for player annotations.
 
 ---
 
-## Phase 3: Operations, Availability & Mission Matchmaker 📅
-
-- [ ] Availability Micro-Service
-  - [ ] Implement `src/models/schedule.py` (availability time-slots & one-time magic tokens).
-  - [ ] Build lightweight mobile touch grid with FastAPI & static HTML/CSS.
-- [ ] Matchmaking Solver
-  - [ ] Implement GM hook submission with availability windows.
-  - [ ] Implement compatibility filter (pruning tables with zero schedule overlap).
-  - [ ] Implement ranked choice preference matching with participation parity weighting.
-- [ ] Table Lifecycle & Scheduling
-  - [ ] Table locking $\rightarrow$ Foundry dynamic `party` actor creation.
-  - [ ] Pre-calculated overlapping slots displayed in mission thread.
-  - [ ] Dynamic localized timestamps (`<t:...:F>`, `<t:...:R>`) and 1-click Google Calendar URL generation.
+## Phase 2: Mission Operations & Table Organization 🎯
+- [ ] Mission Lifecycle Models:
+  - [ ] Implement `src/models/mission.py` (`Mission`, `MissionRoster`, `MissionStatus`).
+- [ ] Mission Operations:
+  - [ ] GM Slash command: `/mission pitch` (Formats pitch card to mission board).
+  - [ ] Interactive roster management (Join, Leave, Standby queue).
+  - [ ] Table locking & dedicated coordination thread creation.
+- [ ] Scheduling & Alerts:
+  - [ ] Overlapping availability confirmation embed.
+  - [ ] Localized Discord timestamps (`<t:...:F>`, `<t:...:R>`).
+  - [ ] 1-click Google Calendar URL generation.
   - [ ] Automated thread reminder pings (24h and 1h prior).
 
 ---
 
-## Phase 4: Fair-Division Economy & Loot Audits 💰
-
-- [ ] Treasure Budgeting
-  - [ ] Seed Paizo SF2e "Treasure by Level" encounter budget tables.
-  - [ ] Build GM `/loot add` command with inflation threshold auditing.
-- [ ] Knaster's Fair-Division Engine
-  - [ ] Build item claim board in mission threads (Need/Greed or score allocation).
-  - [ ] Implement liquidation formula (50% resale credit dividend calculations).
-  - [ ] Atomic settlement execution (depositing dividends, deducting item costs).
-- [ ] Salary Escrow
-  - [ ] Escrow baseline turn salary upon mission wrap-up.
-  - [ ] Structured After-Action Report (AAR) debrief modal.
-  - [ ] Release salary escrow and dispatch news alert to `#flotilla-news-wire`.
+## Phase 3: Wiki Integration (BookStack) 📖
+- [ ] BookStack Client:
+  - [ ] Build `src/controllers/bookstack_controller.py` with `httpx`.
+- [ ] After-Action Reports (AAR):
+  - [ ] Table wrap-up trigger: `/mission complete`.
+  - [ ] Structured debrief modal (Outcome, key discoveries, consequences).
+  - [ ] Automated Markdown/HTML generation via Jinja2 template.
+  - [ ] Publish page to BookStack via REST API and return wiki link to Discord.
+  - [ ] Dispatch high-level summary to `#flotilla-news-wire`.
 
 ---
 
-## Phase 5: Post-MVP Polish & Backlog 🔮
+## Phase 4: Foundry VTT Integration 🎲
+- [ ] Foundry REST Client:
+  - [ ] Build `src/controllers/foundry_controller.py`.
+  - [ ] Scan and parse character snapshot data from Foundry actor JSON.
+- [ ] VTT Sync:
+  - [ ] Command: `/character link-foundry` (Binds existing in-db character to Foundry actor).
+  - [ ] Command: `/character sync` (Pulls latest level, HP, and skill proficiencies into `system_data`).
+  - [ ] Dynamic Party Sheet creation in Foundry for locked mission rosters.
 
-- [ ] Sector & Heat Engine
-  - [ ] 7 orbital nodes topology and heat decay logic.
-  - [ ] Monthly Flotilla movement voting system.
-- [ ] BookStack Wiki Integration
-  - [ ] Automated REST API page creation for published AARs.
-- [ ] Cosmetics & Graphics
-  - [ ] CPU-based Pillow "hologram" portrait shader filter.
-  - [ ] Dynamic SVG/CairoSVG banner and dossier badge rendering.
+---
+
+## Phase 5: Economy Audits, Rules & Polish 🔮
+- [ ] Loot & Economy:
+  - [ ] Paizo SF2e "Treasure by Level" encounter budget tables.
+  - [ ] Knaster's fair-division loot dividend calculation & settlement.
+  - [ ] Escrow salary release upon AAR submission.
+- [ ] SF2e Rules & Roll Engine:
+  - [ ] Modifier stacking rules (`Attribute + Proficiency + Circumstance/Item/Status/Untyped`).
+  - [ ] Fortune/Misfortune cancellation & secret roll routing.
+  - [ ] Interactive `/roll` UI with post-roll modifier adjustment buttons.
+- [ ] Sector Map & Heat Engine:
+  - [ ] 7 orbital nodes topology and monthly flotilla migration voting.

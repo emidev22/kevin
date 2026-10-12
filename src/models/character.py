@@ -1,0 +1,72 @@
+"""Character database model."""
+
+import random
+from enum import StrEnum
+from typing import TYPE_CHECKING
+from uuid import UUID
+
+from sqlalchemy import text
+from sqlmodel import AutoString, Field, Index, Relationship
+
+from src.models.base import BaseTable
+from src.models.skills import SkillAccessor
+
+if TYPE_CHECKING:
+    from src.models.attributes import CharacterAttributes
+    from src.models.cohort import Cohort
+    from src.models.player import Player
+    from src.models.skills import CharacterSkill
+    from src.models.transaction import LedgerTransaction
+
+
+class CharacterStatus(StrEnum):
+    """Lifecycle status of a character."""
+
+    ACTIVE = "active"
+    RETIRED = "retired"
+    DECEASED = "deceased"
+
+
+class Character(BaseTable, table=True):
+    """Represents a player character."""
+
+    __table_args__ = (
+        Index(
+            "idx_one_active_character_per_player",
+            "player_id",
+            unique=True,
+            postgresql_where=text("status = 'active'"),
+        ),
+    )
+
+    player_id: UUID = Field(foreign_key="players.id", index=True, nullable=False)
+    cohort_id: UUID = Field(foreign_key="cohorts.id", index=True, nullable=False)
+
+    name: str = Field(index=True, nullable=False)
+    credits: int = Field(default=0, nullable=False)
+
+    # sa_type=AutoString stores as string in Postgres, validates as StrEnum in Python
+    status: CharacterStatus = Field(default=CharacterStatus.ACTIVE, sa_type=AutoString, nullable=False)
+
+    # Relationships (quoted strings avoid runtime NameError from TYPE_CHECKING)
+    player: Player = Relationship(back_populates="characters")
+    cohort: Cohort = Relationship(back_populates="characters")
+    attributes: CharacterAttributes = Relationship(back_populates="character")
+    skill_entries: list[CharacterSkill] = Relationship(back_populates="character")
+    transactions: list[LedgerTransaction] = Relationship(back_populates="character")
+
+    @property
+    def level(self) -> int:
+        """Derived dynamically from the cohort."""
+        return self.cohort.level if self.cohort else 1
+
+    @property
+    def skills(self) -> SkillAccessor:
+        """Enables character.skills.athletics.bonus syntax."""
+        return SkillAccessor(self)
+
+    def roll_skill(self, skill_name: str) -> tuple[int, int, int]:
+        """Rolls a d20 check, returning (d20_roll, skill_bonus, total)."""
+        skill = self.skills[skill_name]
+        d20 = random.randint(1, 20)
+        return d20, skill.bonus, d20 + skill.bonus

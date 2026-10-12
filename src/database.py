@@ -2,8 +2,7 @@
 
 from typing import TYPE_CHECKING
 
-from sqlalchemy.ext.asyncio import create_async_engine
-from sqlalchemy.orm import sessionmaker
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlmodel import text
 from sqlmodel.ext.asyncio.session import AsyncSession
 
@@ -21,12 +20,12 @@ async_engine = create_async_engine(
 )
 
 # Async session factory
-async_session_maker = sessionmaker(  # type: ignore[call-overload]
+# ✅ New
+
+async_session_maker = async_sessionmaker(
     bind=async_engine,
     class_=AsyncSession,
     expire_on_commit=False,
-    autocommit=False,
-    autoflush=False,
 )
 
 

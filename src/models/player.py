@@ -1,19 +1,28 @@
 """Player database model."""
 
-from datetime import datetime
-from uuid import UUID, uuid4
+from typing import TYPE_CHECKING
+from uuid import UUID
 
-from sqlmodel import Field, SQLModel
+from sqlmodel import BigInteger, Field, Relationship
+
+from src.models.base import BaseTable
+
+if TYPE_CHECKING:
+    from src.models.character import Character
+    from src.models.cohort import Cohort
 
 
-class Player(SQLModel, table=True):
+class Player(BaseTable, table=True):
     """Represents a campaign player linked to a Discord user."""
 
-    __tablename__ = "players"
+    discord_id: int = Field(sa_type=BigInteger, unique=True, index=True, nullable=False)
+    player_name: str = Field(nullable=False)
+    is_gm: bool = Field(default=False, nullable=False)
+    ledger_thread_id: int | None = Field(sa_type=BigInteger, default=None, unique=True)
 
-    id: UUID = Field(default_factory=uuid4, primary_key=True)
-    discord_id: int = Field(unique=True, index=True)
-    player_name: str
-    credits: int = Field(default=0)  # Cached scalar balance
-    ledger_thread_id: int | None = Field(default=None, unique=True)
-    created_at: datetime = Field(default_factory=datetime.utcnow)
+    # Assigned player tier/cohort (defaults newly created characters to this cohort)
+    cohort_id: UUID = Field(default=None, foreign_key="cohorts.id", index=True)
+
+    # Relationships
+    cohort: Cohort = Relationship()
+    characters: list[Character] = Relationship(back_populates="player")
