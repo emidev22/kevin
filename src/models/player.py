@@ -3,6 +3,7 @@
 from typing import TYPE_CHECKING
 from uuid import UUID
 
+from sqlalchemy.orm import Mapped
 from sqlmodel import BigInteger, Field, Relationship
 
 from src.models.base import BaseTable
@@ -24,5 +25,5 @@ class Player(BaseTable, table=True):
     cohort_id: UUID = Field(default=None, foreign_key="cohorts.id", index=True)
 
     # Relationships
-    cohort: Cohort = Relationship()
-    characters: list[Character] = Relationship(back_populates="player")
+    cohort: Mapped[Cohort] = Relationship()
+    characters: Mapped[list[Character]] = Relationship(back_populates="player")

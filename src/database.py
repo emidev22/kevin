@@ -14,7 +14,7 @@ if TYPE_CHECKING:
 # Create async engine for PostgreSQL
 async_engine = create_async_engine(
     settings.database_url,
-    echo=(settings.ENVIRONMENT == "development"),
+    echo=(settings.ENVIRONMENT == "debug"),
     future=True,
     pool_pre_ping=True,
 )

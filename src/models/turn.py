@@ -4,6 +4,7 @@ import enum
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
+from sqlalchemy.orm import Mapped
 from sqlmodel import Field, Relationship
 
 from src.models.base import BaseTable
@@ -36,4 +37,4 @@ class Turn(BaseTable, table=True):
     coordinator_notes: str | None = Field(default=None)
 
     # Relationships
-    milestones: list[CohortMilestone] = Relationship(back_populates="turn")
+    milestones: Mapped[list[CohortMilestone]] = Relationship(back_populates="turn")

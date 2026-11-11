@@ -4,6 +4,7 @@ from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 from uuid import UUID
 
+from sqlalchemy.orm import Mapped
 from sqlmodel import Field, Relationship
 
 from src.models.base import BaseTable
@@ -21,8 +22,8 @@ class Cohort(BaseTable, table=True):
     description: str | None = Field(default=None)
 
     # Relationships
-    milestones: list[CohortMilestone] = Relationship(back_populates="cohort")
-    characters: list[Character] = Relationship(back_populates="cohort")  # 👈 ADD THIS LINE
+    milestones: Mapped[list[CohortMilestone]] = Relationship(back_populates="cohort")
+    characters: Mapped[list[Character]] = Relationship(back_populates="cohort")
 
 
 class CohortMilestone(BaseTable, table=True):
@@ -37,5 +38,5 @@ class CohortMilestone(BaseTable, table=True):
     )
 
     # Relationships
-    turn: Turn = Relationship(back_populates="milestones")
-    cohort: Cohort = Relationship(back_populates="milestones")
+    turn: Mapped[Turn] = Relationship(back_populates="milestones")
+    cohort: Mapped[Cohort] = Relationship(back_populates="milestones")

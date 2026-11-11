@@ -1,4 +1,6 @@
-"""Application logging powered by Loguru with dimmed SQL query formatting."""
+"""Application logging powered by Loguru."""
+
+from __future__ import annotations
 
 import logging
 import sys
@@ -10,69 +12,148 @@ if TYPE_CHECKING:
     from loguru import Record
 
 
+# Categories allowed through the console sink.
+ENABLED_LOG_TYPES = {"APP", "DISCORD", "LIBRARY"}
+
+# Minimum severity per category.
+LOG_LEVELS = {
+    "APP": "INFO",
+    "LIBRARY": "INFO",
+    "SQL": "DEBUG",
+    "DISCORD": "WARNING",
+    "HTTP": "WARNING",
+}
+
+
 class InterceptHandler(logging.Handler):
-    """Intercepts standard library logs (SQLAlchemy, Discord.py) and routes them to Loguru."""
+    """Forward standard-library logs to Loguru."""
 
     def emit(self, record: logging.LogRecord) -> None:
-        """Forward standard library log records to Loguru."""
+        """Forward a standard-library record with its original category."""
         try:
             level = logger.level(record.levelname).name
         except ValueError:
             level = record.levelno
 
-        # Find caller from where originated the logged message
-        frame, depth = logging.currentframe(), 2
-        while frame and frame.f_code.co_filename == logging.__file__:
-            if frame.f_back:
-                frame = frame.f_back
+        name = record.name
+
+        if name.startswith("sqlalchemy"):
+            log_type = "SQL"
+        elif name.startswith("discord"):
+            log_type = "DISCORD"
+        elif name.startswith("httpx"):
+            log_type = "HTTP"
+        else:
+            log_type = "LIBRARY"
+
+        # Find the original caller outside Python's logging machinery.
+        frame = logging.currentframe()
+        depth = 0
+
+        while frame:
+            filename = frame.f_code.co_filename
+
+            if depth > 0 and filename != logging.__file__:
+                break
+
+            frame = frame.f_back
             depth += 1
 
-        logger.opt(depth=depth, exception=record.exc_info).log(
+        logger.opt(
+            depth=depth,
+            exception=record.exc_info,
+        ).bind(
+            stdlib_name=name,
+            log_type=log_type,
+        ).log(
             level,
             record.getMessage(),
         )
 
 
-def sql_formatter(record: Record) -> str:
-    """Formats SQL queries in dim dark grey while keeping application logs vibrant."""
-    # If the log is coming from SQLAlchemy, dim it
-    if "sqlalchemy" in (record["name"] or ""):
-        return "<dim><black>{time:HH:mm:ss} | {level: <7} | {name} - {message}</black></dim>\n{exception}"
+def intercept_filter(record: Record) -> bool:
+    """Filter records by category, severity, and noisy messages."""
+    extra = record["extra"]
+    log_type = extra.get("log_type", "APP")
+    message = record["message"]
 
-    # Standard clean, vibrant Loguru format for Kevin
+    if log_type not in ENABLED_LOG_TYPES:
+        return False
+
+    # Apply category-specific severity thresholds.
+    minimum_level = LOG_LEVELS.get(log_type, "INFO")
+    if record["level"].no < logger.level(minimum_level).no:
+        return False
+
+    # Suppress known noisy messages.
+    if "voice will NOT be supported" in message:
+        return False
+
+    return not ("Dispatching event" in message or "Processed a chunk" in message)
+
+
+def sql_formatter(record: Record) -> str:
+    """Format logs with their category and dim SQL output."""
+    log_type = record["extra"].get("log_type", "APP")
+
+    if log_type == "SQL":
+        return (
+            "<dim><black>{time:HH:mm:ss} | "
+            "{extra[log_type]} | {level: <7} | "
+            "{name} - {message}</black></dim>\n"
+            "{exception}"
+        )
+
     return (
         "<green>{time:HH:mm:ss}</green> | "
+        "{extra[log_type]} | "
         "<level>{level: <7}</level> | "
         "<cyan>{name}</cyan>:<cyan>{function}</cyan> - "
-        "<level>{message}</level>\n{exception}"
+        "<level>{message}</level>\n"
+        "{exception}"
     )
 
 
 def setup_logging(enable_sql_logs: bool = True) -> None:
-    """Initializes Loguru and captures standard library logs."""
-    # 1. Clear default handlers
+    """Configure Loguru and intercept standard-library logging."""
+    # Configure SQL verbosity independently of other categories.
+    LOG_LEVELS["SQL"] = "DEBUG" if enable_sql_logs else "WARNING"
+
+    # Reset Loguru's default sink.
     logger.remove()
 
-    # 2. Add stdout sink with custom formatter
     logger.add(
         sys.stdout,
         format=sql_formatter,
+        filter=intercept_filter,
         colorize=True,
-        level="DEBUG" if enable_sql_logs else "INFO",
+        level="DEBUG",
+        backtrace=False,
+        diagnose=False,
     )
 
-    # 3. Intercept standard library logging (SQLAlchemy & Discord)
-    logging.basicConfig(handlers=[InterceptHandler()], level=0, force=True)
+    # Replace root handlers to prevent duplicate standard-library output.
+    logging.basicConfig(
+        handlers=[InterceptHandler()],
+        level=logging.NOTSET,
+        force=True,
+    )
+    logger.configure(extra={"log_type": "APP"})
 
-    # 4. Mute noisy external libraries
-    logging.getLogger("discord.gateway").setLevel(logging.WARNING)
-    logging.getLogger("httpx").setLevel(logging.WARNING)
+    # Let our category filter control severity for intercepted libraries.
+    for name in (
+        "sqlalchemy",
+        "discord",
+        "httpx",
+    ):
+        logging.getLogger(name).setLevel(logging.NOTSET)
 
-    if not enable_sql_logs:
-        logging.getLogger("sqlalchemy.engine").setLevel(logging.WARNING)
 
-
-# At the bottom of src/utils/logging.py:
+# Application code can import `log` directly.
 log = logger
 
-__all__ = ["InterceptHandler", "log", "setup_logging"]
+__all__ = [
+    "InterceptHandler",
+    "log",
+    "setup_logging",
+]

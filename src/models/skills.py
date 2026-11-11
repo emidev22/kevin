@@ -5,6 +5,7 @@ from enum import StrEnum
 from typing import TYPE_CHECKING
 from uuid import UUID
 
+from sqlalchemy.orm import Mapped
 from sqlmodel import AutoString, Field, Relationship
 
 from src.models.base import BaseTable
@@ -90,7 +91,7 @@ class CharacterSkill(BaseTable, table=True):
     has_untrained_improvisation: bool = Field(default=False, nullable=False)
 
     # String forward reference avoids runtime lookup failure
-    character: Character = Relationship(back_populates="skill_entries")
+    character: Mapped[Character] = Relationship(back_populates="skill_entries")
 
 
 class CalculatedSkill:

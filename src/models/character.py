@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING
 from uuid import UUID
 
 from sqlalchemy import text
+from sqlalchemy.orm import Mapped
 from sqlmodel import AutoString, Field, Index, Relationship
 
 from src.models.base import BaseTable
@@ -49,11 +50,11 @@ class Character(BaseTable, table=True):
     status: CharacterStatus = Field(default=CharacterStatus.ACTIVE, sa_type=AutoString, nullable=False)
 
     # Relationships (quoted strings avoid runtime NameError from TYPE_CHECKING)
-    player: Player = Relationship(back_populates="characters")
-    cohort: Cohort = Relationship(back_populates="characters")
-    attributes: CharacterAttributes = Relationship(back_populates="character")
-    skill_entries: list[CharacterSkill] = Relationship(back_populates="character")
-    transactions: list[LedgerTransaction] = Relationship(back_populates="character")
+    player: Mapped[Player] = Relationship(back_populates="characters")
+    cohort: Mapped[Cohort] = Relationship(back_populates="characters")
+    attributes: Mapped[CharacterAttributes] = Relationship(back_populates="character")
+    skill_entries: Mapped[list[CharacterSkill]] = Relationship(back_populates="character")
+    transactions: Mapped[list[LedgerTransaction]] = Relationship(back_populates="character")
 
     @property
     def level(self) -> int:

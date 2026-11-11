@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING
 from uuid import UUID
 
 from sqlalchemy import BigInteger
+from sqlalchemy.orm import Mapped
 from sqlmodel import AutoString, Field, Index, Relationship
 
 from src.models.base import BaseTable
@@ -57,5 +58,5 @@ class LedgerTransaction(BaseTable, table=True):
     )
 
     # Relationships
-    character: Character = Relationship(back_populates="transactions")
-    turn: Turn = Relationship()
+    character: Mapped[Character] = Relationship(back_populates="transactions")
+    turn: Mapped[Turn] = Relationship()

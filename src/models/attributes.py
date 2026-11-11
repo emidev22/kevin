@@ -3,6 +3,7 @@
 from typing import TYPE_CHECKING
 from uuid import UUID
 
+from sqlalchemy.orm import Mapped
 from sqlmodel import Field, Relationship, SQLModel
 
 if TYPE_CHECKING:
@@ -22,4 +23,4 @@ class CharacterAttributes(SQLModel, table=True):
     cha_mod: int = Field(default=0)
 
     # Relationships
-    character: "Character" = Relationship(back_populates="attributes")
+    character: Mapped["Character"] = Relationship(back_populates="attributes")
