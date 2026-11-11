@@ -57,9 +57,9 @@ def upgrade() -> None:
     op.execute("DROP TYPE skilltype")
 
     op.drop_index("idx_ledger_message", table_name="ledger_transactions")
-    op.create_check_constraint("ck_cohorts_level_range", "cohorts", "level BETWEEN 1 AND 15")
+    op.create_check_constraint("ck_cohorts_level_range", "cohorts", "level BETWEEN 1 AND 20")
     op.create_check_constraint(
-        "ck_cohort_milestones_level_range", "cohort_milestones", "reached_level BETWEEN 1 AND 15"
+        "ck_cohort_milestones_level_range", "cohort_milestones", "reached_level BETWEEN 1 AND 20"
     )
     op.create_check_constraint("ck_character_skills_rank_range", "character_skills", "rank BETWEEN 0 AND 4")
     op.create_unique_constraint("uq_character_skills_character_slug", "character_skills", ["character_id", "slug"])

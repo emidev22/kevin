@@ -176,7 +176,7 @@ Defined in [src/models/cohort.py](../src/models/cohort.py).
 
 Fields:
 - `name`: `str`, unique, indexed, required
-- `level`: `int`, default `1`, required
+- `level`: `int`, default `1`, required; currently constrained to `1` through `20`
 - `description`: `str | None`, optional
 
 Relationships:
@@ -186,7 +186,7 @@ Relationships:
 Notes:
 - The lead progression group is stored here.
 - The effective character level is derived from the associated cohort.
-- The code does not enforce a 5-15 level database constraint.
+- The current level bounds are provisional and centralized as `MIN_LEVEL = 1` and `MAX_LEVEL = 20` in the cohort model.
 
 ### `CohortMilestone`
 Defined in [src/models/cohort.py](../src/models/cohort.py).

@@ -13,16 +13,24 @@ from src.models.base import BaseTable
 if TYPE_CHECKING:
     from src.models.character import Character
     from src.models.turn import Turn
-MAX_LEVEL = 20  # Maximum milestone level for a cohort
+
+MIN_LEVEL = 1
+MAX_LEVEL = 20
 
 
 class Cohort(BaseTable, table=True):
     """Milestone progression group governing character levels across the campaign."""
 
-    __table_args__ = (CheckConstraint(f"level BETWEEN 1 AND {MAX_LEVEL}", name="ck_cohorts_level_range"),)
+    __table_args__ = (
+        CheckConstraint(f"level BETWEEN {MIN_LEVEL} AND {MAX_LEVEL}", name="ck_cohorts_level_range"),
+    )
 
     name: str = Field(unique=True, index=True, nullable=False)
-    level: int = Field(default=1, nullable=False, description="Milestone character level (1-15)")
+    level: int = Field(
+        default=MIN_LEVEL,
+        nullable=False,
+        description=f"Milestone character level ({MIN_LEVEL}-{MAX_LEVEL})",
+    )
     description: str | None = Field(default=None)
 
     # Relationships
@@ -34,7 +42,10 @@ class CohortMilestone(BaseTable, table=True):
     """Historical record of when a cohort advanced in level."""
 
     __table_args__ = (
-        CheckConstraint(f"reached_level BETWEEN 1 AND {MAX_LEVEL}", name="ck_cohort_milestones_level_range"),
+        CheckConstraint(
+            f"reached_level BETWEEN {MIN_LEVEL} AND {MAX_LEVEL}",
+            name="ck_cohort_milestones_level_range",
+        ),
     )
 
     turn_id: UUID = Field(foreign_key="turns.id", index=True, nullable=False)
