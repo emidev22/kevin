@@ -22,7 +22,7 @@ class Player(BaseTable, table=True):
     ledger_thread_id: int | None = Field(sa_type=BigInteger, default=None, unique=True)
 
     # Assigned player tier/cohort (defaults newly created characters to this cohort)
-    cohort_id: UUID = Field(default=None, foreign_key="cohorts.id", index=True)
+    cohort_id: UUID = Field(foreign_key="cohorts.id", index=True, nullable=False)
 
     # Relationships
     cohort: Mapped[Cohort] = Relationship()

@@ -35,10 +35,7 @@ class TransactionType(enum.StrEnum):
 class LedgerTransaction(BaseTable, table=True):
     """Immutable ledger entry for credits or downtime."""
 
-    __table_args__ = (
-        Index("idx_char_resource_turn", "character_id", "resource", "turn_id"),
-        Index("idx_ledger_message", "ledger_message_id"),
-    )
+    __table_args__ = (Index("idx_char_resource_turn", "character_id", "resource", "turn_id"),)
 
     character_id: UUID = Field(foreign_key="characters.id", index=True, nullable=False)
     turn_id: UUID = Field(foreign_key="turns.id", index=True, nullable=False)

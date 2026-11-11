@@ -5,6 +5,7 @@ from enum import StrEnum
 from typing import TYPE_CHECKING
 from uuid import UUID
 
+from sqlalchemy import CheckConstraint, UniqueConstraint
 from sqlalchemy.orm import Mapped
 from sqlmodel import AutoString, Field, Relationship
 
@@ -44,7 +45,9 @@ class ProficiencyRank(int):
                 return max(0, level - 2)
 
         tier_multipliers = {1: 2, 2: 4, 3: 6, 4: 8}
-        return level + tier_multipliers.get(rank_val, 0)
+        if rank_val not in tier_multipliers:
+            raise ValueError(f"Invalid proficiency rank: {rank_val}")
+        return level + tier_multipliers[rank_val]
 
 
 SKILL_ATTRIBUTES: dict[str, str] = {
@@ -75,6 +78,11 @@ def slugify_skill(name: str) -> str:
 
 class CharacterSkill(BaseTable, table=True):
     """Normalized database entity for a character's core skills and custom lores."""
+
+    __table_args__ = (
+        CheckConstraint("rank BETWEEN 0 AND 4", name="ck_character_skills_rank_range"),
+        UniqueConstraint("character_id", "slug", name="uq_character_skills_character_slug"),
+    )
 
     character_id: UUID = Field(foreign_key="characters.id", index=True, nullable=False)
 
@@ -142,9 +150,6 @@ class SkillAccessor:
         slug = slugify_skill(name)
         if slug in self._skills_by_slug:
             return self._skills_by_slug[slug]
-        base_slug = slug.removesuffix("_lore")
-        if base_slug in self._skills_by_slug:
-            return self._skills_by_slug[base_slug]
         raise KeyError(f"Skill or Lore '{name}' not found on character.")
 
     def __getattr__(self, name: str) -> CalculatedSkill:

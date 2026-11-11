@@ -15,7 +15,7 @@ def to_snake_plural(name: str) -> str:
 
 
 class BaseTable(SQLModel):
-    """Abstract base model providing UUID primary key, timestamps, and automatic table names."""
+    """Abstract base model providing UUID primary keys, timestamps, and table names."""
 
     id: UUID = Field(
         default_factory=uuid4,

@@ -71,13 +71,15 @@ erDiagram
     }
 
     CHARACTER_ATTRIBUTES {
-        uuid character_id PK,FK
+        uuid id PK
+        uuid character_id UK,FK
         int str_mod
         int dex_mod
         int con_mod
         int int_mod
         int wis_mod
         int cha_mod
+        datetime created_at
     }
 
     CHARACTER_SKILLS {
@@ -139,11 +141,11 @@ Fields:
 - `player_name`: `str`, required
 - `is_gm`: `bool`, default `False`
 - `ledger_thread_id`: `BigInteger | None`, optional and unique
-- `cohort_id`: `UUID`, optional foreign key to `cohorts.id`, indexed
+- `cohort_id`: `UUID`, required foreign key to `cohorts.id`, indexed
 
 Relationships:
 - `characters`: list of `Character`
-- `cohort`: optional `Cohort` default cohort for the player
+- `cohort`: `Cohort` default cohort for the player
 
 Notes:
 - This is the Discord-linked human identity record.
@@ -234,13 +236,15 @@ Relationships:
 Defined in [src/models/attributes.py](../src/models/attributes.py).
 
 Fields:
-- `character_id`: `UUID`, primary key, FK to `characters.id`
+- `id`: inherited `UUID` primary key
+- `created_at`: inherited UTC creation timestamp
+- `character_id`: `UUID`, required, unique FK to `characters.id`
 - `str_mod`, `dex_mod`, `con_mod`, `int_mod`, `wis_mod`, `cha_mod`
 - Each defaults to `0`
 
 Notes:
-- This is the one-to-one attribute modifier record.
-- It does not inherit from `BaseTable` because the primary key is the character ID itself.
+- This is a one-to-one attribute modifier record: uniqueness on `character_id` prevents multiple records per character.
+- It inherits `id`, `created_at`, and automatic table naming from `BaseTable` like the other persisted models.
 
 ### `CharacterSkill`
 Defined in [src/models/skills.py](../src/models/skills.py).
