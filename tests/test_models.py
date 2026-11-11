@@ -7,7 +7,7 @@ from sqlmodel import SQLModel
 from src.models.attributes import CharacterAttributes
 from src.models.character import Character
 from src.models.cohort import MAX_LEVEL, MIN_LEVEL, Cohort, CohortMilestone
-from src.models.skills import CharacterSkill, ProficiencyRank, SkillType
+from src.models.skills import SKILL_ATTRIBUTES, CharacterSkill, ProficiencyRank, SkillType, build_default_core_skills
 
 
 def make_character_with_skill(skill_type: SkillType, slug: str) -> Character:
@@ -39,6 +39,18 @@ def test_attributes_table_uses_snake_case_name() -> None:
 def test_invalid_proficiency_rank_is_rejected() -> None:
     with pytest.raises(ValueError, match="Invalid proficiency rank"):
         ProficiencyRank.bonus(rank_val=5, level=1)
+
+
+def test_default_core_skills_include_every_standard_skill_as_untrained() -> None:
+    character_id = uuid4()
+
+    skills = build_default_core_skills(character_id)
+
+    assert {skill.slug for skill in skills} == set(SKILL_ATTRIBUTES)
+    assert len(skills) == len(SKILL_ATTRIBUTES)
+    assert all(skill.character_id == character_id for skill in skills)
+    assert all(skill.skill_type == SkillType.CORE for skill in skills)
+    assert all(skill.rank == ProficiencyRank.UNTRAINED for skill in skills)
 
 
 def test_cohort_level_constraints_use_configured_bounds() -> None:

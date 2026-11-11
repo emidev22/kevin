@@ -102,6 +102,20 @@ class CharacterSkill(BaseTable, table=True):
     character: Mapped[Character] = Relationship(back_populates="skill_entries")
 
 
+def build_default_core_skills(character_id: UUID) -> list[CharacterSkill]:
+    """Build all standard core skill rows at untrained proficiency."""
+    return [
+        CharacterSkill(
+            character_id=character_id,
+            slug=slug,
+            display_name=slug.replace("_", " ").title(),
+            skill_type=SkillType.CORE,
+            rank=ProficiencyRank.UNTRAINED,
+        )
+        for slug in SKILL_ATTRIBUTES
+    ]
+
+
 class CalculatedSkill:
     """Read-only presentation object representing an evaluated skill check."""
 

@@ -21,9 +21,7 @@ MAX_LEVEL = 20
 class Cohort(BaseTable, table=True):
     """Milestone progression group governing character levels across the campaign."""
 
-    __table_args__ = (
-        CheckConstraint(f"level BETWEEN {MIN_LEVEL} AND {MAX_LEVEL}", name="ck_cohorts_level_range"),
-    )
+    __table_args__ = (CheckConstraint(f"level BETWEEN {MIN_LEVEL} AND {MAX_LEVEL}", name="ck_cohorts_level_range"),)
 
     name: str = Field(unique=True, index=True, nullable=False)
     level: int = Field(
