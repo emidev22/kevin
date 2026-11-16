@@ -8,7 +8,7 @@
   // 2. Python Environment & UV Resolution
   "python.defaultInterpreterPath": "${workspaceFolder}/.venv/bin/python",
   "python.terminal.activateEnvironment": true,
-  "python.languageServer": "None",
+  "python.languageServer": "Default",
 
   // 3. Language Server & Auto-Import Indexing (BasedPyright)
   "basedpyright.analysis.autoImportCompletions": true,
@@ -68,5 +68,6 @@
       "previewLimit": 50
     }
   ],
-  "basedpyright.analysis.ignore": ["alembic"]
+  "basedpyright.analysis.ignore": ["alembic"],
+  "python.analysis.languageServerMode": "full"
 }

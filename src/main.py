@@ -7,8 +7,8 @@ import time
 import discord
 from discord.ext import commands
 
+from src.application.seeder import ensure_default_cohort
 from src.config import settings
-from src.controllers.seeder import seed_initial_campaign_data
 from src.database import async_session_maker, check_database_connection
 from src.utils import log, setup_logging
 
@@ -35,9 +35,9 @@ class KevinBot(commands.Bot):
             sys.exit(1)
         log.success("✅ PostgreSQL connected successfully.")
 
-        # Seed initial campaign baseline data (Turn 1 & Vanguard Cohort)
+        # Ensure the default campaign cohort exists.
         async with async_session_maker() as session:
-            await seed_initial_campaign_data(session)
+            await ensure_default_cohort(session)
 
         # Register core diagnostic /hello slash command
         @self.tree.command(name="hello", description="Say hello and check bot & database status.")

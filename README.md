@@ -13,13 +13,14 @@ Kevin automates table matchmaking, character synchronization with Foundry VTT, a
 
 ---
 
-## 🏛️ Architecture: Async MVC
+## 🏛️ Architecture: Hexagonal-Inspired
 
-Kevin is structured using a strict **Asynchronous Model-View-Controller (Async MVC)** pattern:
+Kevin is organized around a hexagonal (ports-and-adapters) direction, separating campaign models and application workflows from persistence and delivery concerns. These boundaries are still evolving:
 
-* **Models (`src/models/`):** Pure `SQLModel` entities defining tables, foreign keys, and indexes. Minimal logic.
-* **Controllers (`src/controllers/`):** Business logic, SF2e stacking rules, Knaster's loot math, Foundry REST orchestration, and database transactions.
-* **Views (`src/views/`):** `discord.py` Cogs, Slash Commands, Modals, Buttons, Embed templates, and the FastAPI mobile scheduling view.
+* **Models (`src/models/`):** Campaign entities and domain calculations.
+* **Application (`src/application/`):** Use cases and startup workflows.
+* **Services (`src/services/`):** Persistence-oriented operations.
+* **Views (`src/views/`):** Intended Discord and web delivery adapters, under development.
 
 ---
 

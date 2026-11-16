@@ -13,7 +13,7 @@ if TYPE_CHECKING:
 
 
 # Categories allowed through the console sink.
-ENABLED_LOG_TYPES = {"APP", "DISCORD", "LIBRARY"}
+ENABLED_LOG_TYPES = {"APP", "DISCORD", "LIBRARY", "SQL"}
 
 # Minimum severity per category.
 LOG_LEVELS = {

@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING
 from sqlalchemy.orm import selectinload
 from sqlmodel import select
 
+from src.models.attributes import CharacterAttributes
 from src.models.character import Character
 from src.models.skills import build_default_core_skills
 
@@ -30,10 +31,19 @@ class CharacterService:
             cohort_id=cohort_id,
             name=name,
         )
+        character.attributes = CharacterAttributes(character_id=character.id)
         character.skill_entries = build_default_core_skills(character.id)
 
         session.add(character)
         await session.commit()
 
-        stmt = select(Character).where(Character.id == character.id).options(selectinload(Character.skill_entries))
+        stmt = (
+            select(Character)
+            .where(Character.id == character.id)
+            .options(
+                selectinload(Character.skill_entries),
+                selectinload(Character.cohort),
+                selectinload(Character.attributes),
+            )
+        )
         return (await session.exec(stmt)).one()
