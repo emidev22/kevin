@@ -26,21 +26,25 @@ Kevin is structured using a strict **Asynchronous Model-View-Controller (Async M
 ## 🚀 Key Systems
 
 ### 1. Foundry VTT Character Ingestion
+
 * **Folder-Assisted Discovery:** Scans player folders (`Spacemarch Players / <Player> / Active`) in Foundry for one-click setup.
 * **Immutable Persistence:** Binds characters via permanent `foundry_actor_id` in PostgreSQL so moving tokens into mission folders never breaks campaign state.
 * **Dynamic Party Sheets:** Automatically provisions temporary Foundry `party` actors for locked mission rosters.
 
 ### 2. Turn Engine & Schedule-Aware Matchmaking
+
 * **Intake Window:** Players submit monthly availability via a mobile-friendly web touch grid authenticated with one-time Discord magic links.
 * **Curated Signups:** Ranked choice mission voting (1st, 2nd, 3rd) that automatically hides tables with zero schedule overlap.
 * **Bipartite Matcher:** Optimizes table assignments based on preferences, schedule compatibility, and player participation parity.
 
 ### 3. Transparent Player Ledgers (`#player-ledgers`)
+
 * DMs are completely deprecated in favor of individual, persistent forum threads per player.
 * Features a pinned living dossier embed tracking character stats, credits, and turn status.
 * Interactive receipt feed with Discord **`[ Jump to Source ]`** links and **`[ Add / Edit Note ]`** buttons.
 
 ### 4. Economy & Knaster's Fair-Division Loot
+
 * **Materialized Balance:** Cached scalar balance on `Player` for $O(1)$ reads paired with an immutable `CreditTransaction` log.
 * **Treasure by Level:** GM loot pools are budgeted against Paizo's official SF2e encounter guidelines.
 * **Zero-Sum Dividend:** Liquidates unclaimed gear at 50% resale and calculates mathematically fair credit dividends across the table.
@@ -62,10 +66,12 @@ Kevin is structured using a strict **Asynchronous Model-View-Controller (Async M
 ## 🏁 Quickstart
 
 ### Prerequisites
+
 * [uv](https://docs.astral.sh/uv/) installed
 * Docker & Docker Compose running
 
 ### 1. Clone & Install
+
 ```bash
 git clone https://github.com/your-username/kevin.git
 cd kevin
@@ -73,12 +79,14 @@ uv sync
 ```
 
 ### 2. Configure Environment
+
 ```bash
 cp .env.example .env
 # Edit .env with your DISCORD_TOKEN and DISCORD_GUILD_ID
 ```
 
 ### 3. Start Database & Run Migrations
+
 ```bash
 # Start PostgreSQL
 docker compose up -d db
@@ -88,8 +96,18 @@ uv run alembic upgrade head
 ```
 
 ### 4. Run the Bot
+
 ```bash
 uv run python -m src.main
+```
+
+Docker Compose shortcuts:
+
+```bash
+make up    # Start services in the background
+make logs  # Follow service logs
+make down  # Stop and remove services
+make test  # Run all tests
 ```
 
 ---
@@ -101,6 +119,6 @@ uv run python -m src.main
 uv run ruff check --fix
 uv run ruff format
 
-# Run test suite
-uv run pytest
+# Run all tests
+make test
 ```
