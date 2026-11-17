@@ -3,9 +3,9 @@
 from typing import TYPE_CHECKING
 
 from sqlalchemy.orm import selectinload
-from sqlmodel import col, select
+from sqlmodel import select
 
-from src.models.cohort import Cohort
+from src.models.character import Character, CharacterStatus
 from src.models.player import Player
 
 if TYPE_CHECKING:
@@ -24,16 +24,14 @@ class PlayerService:
         return (await session.exec(stmt)).first()
 
     @staticmethod
-    async def get_default_cohort(session: AsyncSession) -> Cohort | None:
-        """Fetches the default Vanguard cohort."""
-        stmt = select(Cohort).where(Cohort.name == "Vanguard")
+    async def get_active_character(session: AsyncSession, player_id: UUID) -> Character | None:
+        """Fetches a player's active character with its cohort eagerly loaded."""
+        stmt = (
+            select(Character)
+            .where(Character.player_id == player_id, Character.status == CharacterStatus.ACTIVE)
+            .options(selectinload(Character.cohort))
+        )
         return (await session.exec(stmt)).first()
-
-    @staticmethod
-    async def list_cohorts(session: AsyncSession) -> list[Cohort]:
-        """Lists all available cohorts."""
-        stmt = select(Cohort).order_by(col(Cohort.level).asc())
-        return list((await session.exec(stmt)).all())
 
     @staticmethod
     async def create_player(

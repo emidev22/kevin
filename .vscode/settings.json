@@ -69,5 +69,6 @@
     }
   ],
   "basedpyright.analysis.ignore": ["alembic"],
-  "python.analysis.languageServerMode": "full"
+  "python.analysis.languageServerMode": "full",
+  "makefile.configureOnOpen": false
 }

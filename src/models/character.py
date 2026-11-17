@@ -28,6 +28,18 @@ class CharacterStatus(StrEnum):
     DECEASED = "deceased"
 
 
+class CharacterClass(StrEnum):
+    """Supported character classes for initial registration."""
+
+    ENVOY = "Envoy"
+    MECHANIC = "Mechanic"
+    MYSTIC = "Mystic"
+    OPERATIVE = "Operative"
+    SOLARIAN = "Solarian"
+    SOLDIER = "Soldier"
+    WITCHWARPER = "Witchwarper"
+
+
 class Character(BaseTable, table=True):
     """Represents a player character."""
 
@@ -44,6 +56,8 @@ class Character(BaseTable, table=True):
     cohort_id: UUID = Field(foreign_key="cohorts.id", index=True, nullable=False)
 
     name: str = Field(index=True, nullable=False)
+    class_name: CharacterClass = Field(sa_type=AutoString, nullable=False)
+    species: str = Field(nullable=False)
     credits: int = Field(default=0, nullable=False)
 
     # sa_type=AutoString stores as string in Postgres, validates as StrEnum in Python

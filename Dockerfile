@@ -14,5 +14,5 @@ RUN uv sync --frozen --no-install-project
 # 2. Copy the rest of the application
 COPY . .
 
-# 3. Run the bot
-CMD ["uv", "run", "python", "-m", "src.main"]
+# 3. Apply database migrations before starting the bot
+CMD ["sh", "-c", "uv run alembic upgrade head && exec uv run python -m src.main"]

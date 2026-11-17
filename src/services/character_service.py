@@ -6,7 +6,7 @@ from sqlalchemy.orm import selectinload
 from sqlmodel import select
 
 from src.models.attributes import CharacterAttributes
-from src.models.character import Character
+from src.models.character import Character, CharacterClass
 from src.models.skills import build_default_core_skills
 
 if TYPE_CHECKING:
@@ -24,12 +24,16 @@ class CharacterService:
         player_id: UUID,
         cohort_id: UUID,
         name: str,
+        class_name: CharacterClass,
+        species: str,
     ) -> Character:
         """Create a character with every standard core skill initially untrained."""
         character = Character(
             player_id=player_id,
             cohort_id=cohort_id,
             name=name,
+            class_name=class_name,
+            species=species,
         )
         character.attributes = CharacterAttributes(character_id=character.id)
         character.skill_entries = build_default_core_skills(character.id)

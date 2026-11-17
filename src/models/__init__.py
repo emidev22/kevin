@@ -2,7 +2,7 @@
 
 from src.models.attributes import CharacterAttributes
 from src.models.base import BaseTable
-from src.models.character import Character, CharacterStatus
+from src.models.character import Character, CharacterClass, CharacterStatus
 from src.models.cohort import Cohort, CohortMilestone
 from src.models.player import Player
 from src.models.skills import CharacterSkill, ProficiencyRank, SkillType
@@ -13,6 +13,7 @@ __all__ = [
     "BaseTable",
     "Character",
     "CharacterAttributes",
+    "CharacterClass",
     "CharacterSkill",
     "CharacterStatus",
     "Cohort",

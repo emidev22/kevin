@@ -7,8 +7,10 @@ from sqlalchemy import pool
 from sqlalchemy.ext.asyncio import async_engine_from_config
 from sqlmodel import SQLModel
 
+import compendium.models  # Ensures Compendium tables are registered on their isolated metadata.
 import src.models  # Ensures Player model is registered
 from alembic import context
+from compendium.models.metadata import CompendiumModel
 from src.config import settings
 
 if TYPE_CHECKING:
@@ -27,7 +29,16 @@ if config.config_file_name is not None:
 # for 'autogenerate' support
 # from myapp import mymodel
 # target_metadata = mymodel.Base.metadata
-target_metadata = SQLModel.metadata
+target_metadata = [SQLModel.metadata, CompendiumModel.metadata]
+
+
+def include_name(name: str | None, type_: str, parent_names: dict[str, str]) -> bool:
+    """Keep autogenerate scoped to Kevin's public tables and Compendium's schema."""
+    if type_ == "schema":
+        return name in {None, "public", "compendium"}
+    schema_name = parent_names.get("schema_name")
+    return schema_name in {None, "public", "compendium"}
+
 
 # other values from the config, defined by the needs of env.py,
 # can be acquired:
@@ -47,12 +58,14 @@ def run_migrations_offline() -> None:
     script output.
 
     """
-    url = config.get_main_option("sqlalchemy.url")
+    url = settings.database_url
     context.configure(
         url=url,
         target_metadata=target_metadata,
         literal_binds=True,
         dialect_opts={"paramstyle": "named"},
+        include_schemas=True,
+        include_name=include_name,
     )
 
     with context.begin_transaction():
@@ -60,7 +73,12 @@ def run_migrations_offline() -> None:
 
 
 def do_run_migrations(connection: Connection) -> None:
-    context.configure(connection=connection, target_metadata=target_metadata)
+    context.configure(
+        connection=connection,
+        target_metadata=target_metadata,
+        include_schemas=True,
+        include_name=include_name,
+    )
 
     with context.begin_transaction():
         context.run_migrations()

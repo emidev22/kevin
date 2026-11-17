@@ -2,7 +2,6 @@
 
 import asyncio
 import sys
-import time
 
 import discord
 from discord.ext import commands
@@ -39,29 +38,14 @@ class KevinBot(commands.Bot):
         async with async_session_maker() as session:
             await ensure_default_cohort(session)
 
-        # Register core diagnostic /hello slash command
-        @self.tree.command(name="hello", description="Say hello and check bot & database status.")
-        async def hello(interaction: discord.Interaction) -> None:
-            """Greets the user and measures live database and gateway latency."""
-            db_start = time.perf_counter()
-            db_ok = await check_database_connection()
-            db_latency_ms = (time.perf_counter() - db_start) * 1000
-
-            ws_latency_ms = round(self.latency * 1000)
-            status_color = discord.Color.green() if db_ok else discord.Color.red()
-            db_icon = "🟢" if db_ok else "🔴"
-
-            embed = discord.Embed(
-                title="👋 Greetings, Operative!",
-                description=(
-                    f"Hello {interaction.user.mention}! **Kevin** is online and standing by.\n\n"
-                    f"📡 **Discord Gateway:** `{ws_latency_ms}ms`\n"
-                    f"{db_icon} **PostgreSQL:** `{db_latency_ms:.1f}ms`"
-                ),
-                color=status_color,
-            )
-            embed.set_footer(text=f"Environment: {settings.ENVIRONMENT}")
-            await interaction.response.send_message(embed=embed)
+        for extension in (
+            "src.views.discord.cogs.cohorts",
+            "src.views.discord.cogs.registration",
+            "src.views.discord.cogs.health",
+            "src.views.discord.cogs.info",
+            "src.views.discord.cogs.status",
+        ):
+            await self.load_extension(extension)
 
         # Sync commands instantly to dev guild if configured
         if settings.DISCORD_GUILD_ID:

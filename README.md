@@ -4,12 +4,22 @@
 [![Package Manager](https://img.shields.io/badge/uv-Astral-DE5DE8?logo=astral)](https://github.com/astral-sh/uv)
 [![Framework](https://img.shields.io/badge/discord.py-2.4-5865F2?logo=discord&logoColor=white)](https://discordpy.readthedocs.io/)
 [![Database](https://img.shields.io/badge/PostgreSQL-16-336791?logo=postgresql&logoColor=white)](https://postgresql.org)
-[![ORM](https://img.shields.io/badge/SQLModel-0.0.26-009688)](https://sqlmodel.tiangolo.com)
+[![ORM](https://img.shields.io/badge/SQLModel-0.0.50-009688)](https://sqlmodel.tiangolo.com)
 [![Linter](https://img.shields.io/badge/Ruff-Linter%20%26%20Formatter-orange)](https://docs.astral.sh/ruff/)
 
 **Kevin** is a Discord-native operations bot built to manage **Spacemarch**, a high-concurrency *Starfinder 2e (SF2e)* MMOTTRPG campaign spanning ~30 structured monthly turns for ~50 players and ~10 GMs.
 
 Kevin automates table matchmaking, character synchronization with Foundry VTT, append-only economic ledgers, Paizo treasure-by-level audits, and SF2e rules-accurate dice rolling.
+
+### Starfinder 2e Compendium
+
+The Compendium is embedded at `src/compendium`, with Wayfinder JSONL snapshots
+as its canonical acquired data and Kevin's PostgreSQL database as its runtime
+store. It uses isolated SQLModel metadata and Kevin's existing async database
+session factory; it is not a separate service or database.
+
+See [the Compendium guide](./docs/compendium.md) for the async getter API,
+snapshot/model workflow, seeding, Alembic integration, and exports.
 
 ---
 
@@ -20,7 +30,7 @@ Kevin is organized around a hexagonal (ports-and-adapters) direction, separating
 * **Models (`src/models/`):** Campaign entities and domain calculations.
 * **Application (`src/application/`):** Use cases and startup workflows.
 * **Services (`src/services/`):** Persistence-oriented operations.
-* **Views (`src/views/`):** Intended Discord and web delivery adapters, under development.
+* **Views (`src/views/`):** Intended Discord and web delivery adapters, under development. Discord commands load as extensions and are organized into theme-specific Cogs; related subcommands share a `GroupCog`.
 
 ---
 
@@ -92,9 +102,11 @@ cp .env.example .env
 # Start PostgreSQL
 docker compose up -d db
 
-# Apply migrations
+# Apply migrations for local development
 uv run alembic upgrade head
 ```
+
+When started with Docker Compose (`make up`), the bot applies migrations before it starts.
 
 ### 4. Run the Bot
 
@@ -102,14 +114,35 @@ uv run alembic upgrade head
 uv run python -m src.main
 ```
 
+Basic Discord commands:
+
+* `/cohorts` lists cohorts, levels, and registered player counts.
+* `/register player` takes a player name and registers you to Vanguard. You can optionally select a Discord member to register them instead. The confirmation is public.
+* `/register character` registers your character by name, hardcoded class choice, and free-text species.
+* `/info player` shows a registered player's registration date, GM status, active character, and cohort. Defaults to you.
+* `/info character` shows a player's active character details. Defaults to you.
+* `/info cohort` shows your cohort, or a named cohort with autocomplete suggestions.
+* `/status` is a shortcut for your `/info character` details.
+
 Docker Compose shortcuts:
 
 ```bash
 make up    # Start services in the background
+make update # Rebuild and recreate the bot container with current code
 make logs  # Follow service logs
 make down  # Stop and remove services
 make test  # Run all tests
 ```
+
+Alembic shortcuts:
+
+```bash
+make migrate MSG="add player fields"  # Generate a revision from model changes
+make migrate-run                     # Apply pending revisions
+CONFIRM=drop make migrate-clean       # Reset Compose volumes and regenerate/apply a baseline
+```
+
+`migrate-clean` is destructive: it removes all Docker Compose volumes (including PostgreSQL data) and replaces the Alembic revision history. Use it only when you intend to reset the local database; do not use it for production or data you need to keep.
 
 ---
 

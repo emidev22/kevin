@@ -1,0 +1,327 @@
+{
+  "format": "compendium-wayfinder-jsonl-v1",
+  "entry_count": 11062,
+  "category_count": 64,
+  "categories": {
+    "action": {
+      "file": "action.jsonl",
+      "entries": 511,
+      "sha256": "4b8e13db72db2261baffedf8a6b6e052a00d020e6f230bb261af1ef37f3ff860"
+    },
+    "ammunition": {
+      "file": "ammunition.jsonl",
+      "entries": 3,
+      "sha256": "c3c4dc18a69dc8419ca7dda7ca93104efd2b046f380e6eecb4473b1e89bd411d"
+    },
+    "ancestry": {
+      "file": "ancestry.jsonl",
+      "entries": 66,
+      "sha256": "7c2f4f25fb05fccb3343ceefd2f7a19de37d8734473638aa015d120efd937185"
+    },
+    "anchor": {
+      "file": "anchor.jsonl",
+      "entries": 3,
+      "sha256": "8bfb3cae92529edd6cfc755a1f9b9f6d388a2274df9ce39b0c02ac19411173da"
+    },
+    "animal-companion-advancement": {
+      "file": "animal-companion-advancement.jsonl",
+      "entries": 4,
+      "sha256": "4c7b6f2f4db1e3eb7604a7aea8bd6e97065d96def7ce1150a58978e2e6eda66e"
+    },
+    "animal-companion-specialization": {
+      "file": "animal-companion-specialization.jsonl",
+      "entries": 6,
+      "sha256": "e0ee495039abea7564bcba8068e47a77ace3c1b2a1ef74f50f19047915d83b56"
+    },
+    "archetype": {
+      "file": "archetype.jsonl",
+      "entries": 26,
+      "sha256": "e52a2c3ebb0198a18a9a0d7b8d2b51e09cbbe9e167b75083e9d2f889ad7edd78"
+    },
+    "armor": {
+      "file": "armor.jsonl",
+      "entries": 339,
+      "sha256": "a57d6d14b58e1d96df248ac740fc1df71242112212fd4466c305414717e55a4f"
+    },
+    "armor-group": {
+      "file": "armor-group.jsonl",
+      "entries": 7,
+      "sha256": "a5f68d8a2056ba5f8febad997e8466a8a4b5f2f29cf3232d1b37eaa2182709f8"
+    },
+    "background": {
+      "file": "background.jsonl",
+      "entries": 171,
+      "sha256": "caea39f7977393575f8eed525b93007506a09b5474408898edf3d44f1f3f4e55"
+    },
+    "category-page": {
+      "file": "category-page.jsonl",
+      "entries": 43,
+      "sha256": "8a68025b549e5256645ef69fad1dc6da10c6173a2ea85a025cf9a87bac43ba58"
+    },
+    "class": {
+      "file": "class.jsonl",
+      "entries": 8,
+      "sha256": "af648afd6882a9f39f6b856d690d7f5ef1ee51076940aab25578f870f4e2fdae"
+    },
+    "class-feature": {
+      "file": "class-feature.jsonl",
+      "entries": 222,
+      "sha256": "2da333e59d78df21f289abfdc83b0895e11769c2b4b74ad749db634d73a0b429"
+    },
+    "companion": {
+      "file": "companion.jsonl",
+      "entries": 9,
+      "sha256": "44ab4c359b6f3ab6f1860b44714dbc869a7d711fa8b1d2e45177cddc4867502b"
+    },
+    "computer": {
+      "file": "computer.jsonl",
+      "entries": 3,
+      "sha256": "fbd3d688e8d08895d97637ab1d5d20ed2ec07d3d9f5bac9dbc43c754dee4b66d"
+    },
+    "condition": {
+      "file": "condition.jsonl",
+      "entries": 50,
+      "sha256": "4148b1dd4436e80a2a3133fc7649631418bf3059dc1fd1b86ee825e8ca138e7c"
+    },
+    "connection": {
+      "file": "connection.jsonl",
+      "entries": 5,
+      "sha256": "4865a911ad2f5c9942dfa80768eab2b61a51cb90b374765a255a82ce5088bd1e"
+    },
+    "creature": {
+      "file": "creature.jsonl",
+      "entries": 456,
+      "sha256": "0b065c2204853e27bfae2ce999916e922f40f5d4f98cd987cf2d2d99a0aaf092"
+    },
+    "creature-ability": {
+      "file": "creature-ability.jsonl",
+      "entries": 42,
+      "sha256": "71d7eb0b5f2b1fb5de3c276397fc29c62d161e1c7ceec4ef5df634cb0ec1f673"
+    },
+    "creature-adjustment": {
+      "file": "creature-adjustment.jsonl",
+      "entries": 12,
+      "sha256": "c154bee4dc08e6da44c8ba7968b11ceecddaefb92557370557e1adadd12fdbc9"
+    },
+    "creature-family": {
+      "file": "creature-family.jsonl",
+      "entries": 89,
+      "sha256": "b7552a02ef345f5958a51ccad44281211e29194dd22768a9059452db9d1782e5"
+    },
+    "curse": {
+      "file": "curse.jsonl",
+      "entries": 15,
+      "sha256": "f87760bc82d81618deb442341562ac7f0c90c6baa36c4963c9b475c620c34ed5"
+    },
+    "deity": {
+      "file": "deity.jsonl",
+      "entries": 35,
+      "sha256": "e4d734063caa4b4a69f36ea7ef3fa27c2074cfe6e41f94836fb1763df74be9d3"
+    },
+    "deity-category": {
+      "file": "deity-category.jsonl",
+      "entries": 3,
+      "sha256": "40a86a7725f3d91546b6336e90f31a1169ad4df6b70eafa0cc96f08658b18792"
+    },
+    "disease": {
+      "file": "disease.jsonl",
+      "entries": 13,
+      "sha256": "7df14e9facfb4d58afd7d0c0abd43a22ae5797dd9ea3c32adb1d5862c3dcbd07"
+    },
+    "domain": {
+      "file": "domain.jsonl",
+      "entries": 1,
+      "sha256": "0ff1c961c66d6741b3d2c53de5d519894f7c3253af34b49b21296610b976f5f0"
+    },
+    "equipment": {
+      "file": "equipment.jsonl",
+      "entries": 1346,
+      "sha256": "0f2483c2655ecd65bca84e4c37645447dc81122d135be2b87fcd3e55cc55c6fb"
+    },
+    "exocortex": {
+      "file": "exocortex.jsonl",
+      "entries": 3,
+      "sha256": "e96338edff108cd518f1ffda87bdbda944831b971d5e0cfd1cc8e020e6d0e32d"
+    },
+    "faction": {
+      "file": "faction.jsonl",
+      "entries": 21,
+      "sha256": "d4a4fb26f1296fcd8f421f95a20712917b8781855932cf8589ca26ced44599bc"
+    },
+    "familiar-ability": {
+      "file": "familiar-ability.jsonl",
+      "entries": 38,
+      "sha256": "9422dc78d7fc94d59d3b9371f7d0d1287c75ea576586f8b1f6a0f864f60b912d"
+    },
+    "feat": {
+      "file": "feat.jsonl",
+      "entries": 2682,
+      "sha256": "9103a76c3947f12c760613ea44727cf9c7ec7d8c258effe4fc050dcb459c013d"
+    },
+    "fighting-style": {
+      "file": "fighting-style.jsonl",
+      "entries": 5,
+      "sha256": "2c42516c4256c9071c9d62447bdde4681e99d4ad60d808906fe50799c894d5ff"
+    },
+    "hazard": {
+      "file": "hazard.jsonl",
+      "entries": 132,
+      "sha256": "693ecb46cfd8d31b51b093c2cc0d31779972908c4e067cfd1a5ada9b41edfd96"
+    },
+    "hazard-family": {
+      "file": "hazard-family.jsonl",
+      "entries": 1,
+      "sha256": "c6e4b9199fb734a6d997aeca377d11746d157bd896f7fbcef0705fbae76608c5"
+    },
+    "heritage": {
+      "file": "heritage.jsonl",
+      "entries": 344,
+      "sha256": "c7793fb815f4c23404d6b556e12bc378012ec2732c499bbeb7149bf09119667b"
+    },
+    "item-bonus": {
+      "file": "item-bonus.jsonl",
+      "entries": 116,
+      "sha256": "fa35fca363fbd862144ac379abea47665806df377388540ed13ade21e3bf2aa8"
+    },
+    "language": {
+      "file": "language.jsonl",
+      "entries": 88,
+      "sha256": "52dd124ee691ff57075fce636ad5b2ca519fe96dcefea4e11761e0396ccb5010"
+    },
+    "leadership-style": {
+      "file": "leadership-style.jsonl",
+      "entries": 6,
+      "sha256": "3af6a4037c2e226e9929a307ace58154a4fd00fe3ef8c63be97b19862ccc40fa"
+    },
+    "paradox": {
+      "file": "paradox.jsonl",
+      "entries": 4,
+      "sha256": "67415cd24e31b38362b60331fdba7cdcadb02dd19bb18285dbf06f30ccaab075"
+    },
+    "plane": {
+      "file": "plane.jsonl",
+      "entries": 25,
+      "sha256": "67ee31d063b8f8d2e611d3f6f5a6131f73457daaf96b67f0b9ad6a5e794804e1"
+    },
+    "planet": {
+      "file": "planet.jsonl",
+      "entries": 26,
+      "sha256": "762b7073ba2bd720d5771feced851a23069b8e801db7424bec81cab8014241e7"
+    },
+    "programming-language": {
+      "file": "programming-language.jsonl",
+      "entries": 4,
+      "sha256": "04b82c3aeade222dc0506209f475814480fa066c6b172642423c08bc757bb4e7"
+    },
+    "ritual": {
+      "file": "ritual.jsonl",
+      "entries": 23,
+      "sha256": "a5be3609ac3e5a7e0100ee9c493edcfba2b438f9e2e30cf8ee93a8df84d2fda5"
+    },
+    "robot-customization": {
+      "file": "robot-customization.jsonl",
+      "entries": 36,
+      "sha256": "4a33ddddd8cfb498de873ee14a1bbe7358eba0cbf64d1294fcf96c48939da006"
+    },
+    "rules": {
+      "file": "rules.jsonl",
+      "entries": 1436,
+      "sha256": "a4cef5c24a3b57ce8be88ccaf2b8644822f4b611d00caa9133cdcdb484a2b093"
+    },
+    "shield": {
+      "file": "shield.jsonl",
+      "entries": 136,
+      "sha256": "7cc4fc029603676c760a1119eccf89bbac80cef08005519854f0f4cf177ff021"
+    },
+    "sidebar": {
+      "file": "sidebar.jsonl",
+      "entries": 249,
+      "sha256": "9754f35d63a1342c25b1d766e9b474138d86408e8239eb73a05bd93e4b5f7be5"
+    },
+    "skill": {
+      "file": "skill.jsonl",
+      "entries": 19,
+      "sha256": "f351d8b82c9675980149590d36bfaf85f0cd38290c510481305074da694cce09"
+    },
+    "skill-general-action": {
+      "file": "skill-general-action.jsonl",
+      "entries": 6,
+      "sha256": "a7f638b290c749e89dcdc72110784872d997debbd8cc8f8a174620bbcf23f4de"
+    },
+    "solar-manifestation": {
+      "file": "solar-manifestation.jsonl",
+      "entries": 3,
+      "sha256": "fe5eff1d1ee63132ae3c4a3ec51c41d4f808fbffd8e7b2a61b920866abf1c798"
+    },
+    "source": {
+      "file": "source.jsonl",
+      "entries": 53,
+      "sha256": "cd7c5eb86fa652943d4f2f9088cb768a48d36ff441cc474647a234d2d7bedee0"
+    },
+    "specialization": {
+      "file": "specialization.jsonl",
+      "entries": 5,
+      "sha256": "d792e3674006c6cb8a59e864be191b583b4a0e0c4fd529f8bc75e753b5214b77"
+    },
+    "spell": {
+      "file": "spell.jsonl",
+      "entries": 508,
+      "sha256": "85642fb911e6ca0927fc7c9c116f0037d3f579b467f89192ff8d89be3f3c9268"
+    },
+    "starship-battle-station": {
+      "file": "starship-battle-station.jsonl",
+      "entries": 6,
+      "sha256": "4f9d241ae9414ba97addf9d48a2c08b99f298279b4b40a3c50bdacb366637f03"
+    },
+    "starship-drone": {
+      "file": "starship-drone.jsonl",
+      "entries": 3,
+      "sha256": "3bd5f512d5c896ef6c24c3a711f17bbab8d14d16b5ef0ee573b23fb36fe54c4f"
+    },
+    "starship-expansion-bay": {
+      "file": "starship-expansion-bay.jsonl",
+      "entries": 9,
+      "sha256": "3a7f25e04e2597811b286ae0b21fbcafceacb86b20b23f61aebfa0f39a8bf4f6"
+    },
+    "starship-frame": {
+      "file": "starship-frame.jsonl",
+      "entries": 3,
+      "sha256": "1d27325e5718280f4e007875f851c5b019e84fbc6b9f001b7852abc82d26e95c"
+    },
+    "starship-scene": {
+      "file": "starship-scene.jsonl",
+      "entries": 10,
+      "sha256": "32ffe08de761afe16ed1abbade5a16506e5e7e7e74d0cf3dadefa6c062d85a15"
+    },
+    "starship-weapon": {
+      "file": "starship-weapon.jsonl",
+      "entries": 136,
+      "sha256": "f810f39d43888cb4192ad1fae21d61497e58fac87cbc315a54840c052877a3c4"
+    },
+    "tradition": {
+      "file": "tradition.jsonl",
+      "entries": 4,
+      "sha256": "9ef8edc70bd1ebeefc4c262b998df956ec7c4607caa030e2e9f2017429609d60"
+    },
+    "trait": {
+      "file": "trait.jsonl",
+      "entries": 354,
+      "sha256": "9e54d5fdf41f1077814e8492abaa970aa2745a279d0a96e9d6e086bc913864dd"
+    },
+    "vehicle": {
+      "file": "vehicle.jsonl",
+      "entries": 43,
+      "sha256": "7fbad2116eac552665e870b0cf4fb52528294c01b117c6002a25a2e605dfda76"
+    },
+    "weapon": {
+      "file": "weapon.jsonl",
+      "entries": 1013,
+      "sha256": "5f783f39b02e00a583b3586d305e032ec1d3c01e05f4c9d0f19e46ccb6a155a6"
+    },
+    "weapon-group": {
+      "file": "weapon-group.jsonl",
+      "entries": 24,
+      "sha256": "758d08f1d653123410fe8b4432daa8bd8872e017aae94e07f19cdf6345c85dd6"
+    }
+  }
+}
