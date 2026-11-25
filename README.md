@@ -117,12 +117,25 @@ uv run python -m src.main
 Basic Discord commands:
 
 * `/cohorts` lists cohorts, levels, and registered player counts.
-* `/register player` takes a player name and registers you to Vanguard. You can optionally select a Discord member to register them instead. The confirmation is public.
-* `/register character` registers your character by name, hardcoded class choice, and free-text species.
+* `/register player` privately submits your application for GM review.
+* GMs use `/register pending`, `/register approve`, `/register reject`, and `/register retry`.
+* `/register character` submits a separate application once the player has no active character.
+* GMs select `character: True` on `/register approve`, `/register reject`, or `/register retry` for character applications.
+* `/register retire` closes the current character, with `deceased: True` to record a death.
+* Player approval provisions the Foundry account and folder. Character approval creates the Kevin character and provisions its actor in that folder when available.
+
 * `/info player` shows a registered player's registration date, GM status, active character, and cohort. Defaults to you.
 * `/info character` shows a player's active character details. Defaults to you.
 * `/info cohort` shows your cohort, or a named cohort with autocomplete suggestions.
 * `/status` is a shortcut for your `/info character` details.
+
+For onboarding, configure `DISCORD_GUILD_ID`, `DISCORD_GM_ROLE_IDS`,
+`FOUNDRY_MIDDLEWARE_URL`, `FOUNDRY_API_KEY`, and `FOUNDRY_ACCESS_URL`.
+Install the Foundry SDK revision that supports caller-supplied IDs into Kevin's
+environment. For sibling development checkouts, use
+`uv pip install -e ../kevin-foundry/python-client`. Enable the middleware and
+apply the registration migration before testing approval. Foundry setup can be
+retried after approval. The consent questionnaire is not required for this flow.
 
 Docker Compose shortcuts:
 
@@ -156,3 +169,23 @@ uv run ruff format
 # Run all tests
 make test
 ```
+
+### Character ledger forum
+
+Set `DISCORD_LEDGER_FORUM_ID` to the public ledger forum in the campaign
+guild. Give Kevin permission to view the forum, create posts, read message
+history, send messages in threads, and manage threads. Character approval opens
+one post and adds the owner as a thread member, even when Foundry is offline.
+A GM can rerun setup with `/register retry character:True`. Forum visibility
+controls who can read ledger posts.
+
+### Resource commands
+
+Use `/credits`, `/dt`, and `/upb` with `balance`, `history`, `gain`, or
+`spend`. Credits and UPBs also offer `transfer`. GMs can set the optional
+`player` target. All changes accept an optional public comment.
+
+Each resource group's `sync` command retries the active character's pending
+forum receipts and refreshes the shared opening balance summary. For a
+transfer, retry each participant's ledger if both publications failed.
+Resource accounting works with Foundry offline.

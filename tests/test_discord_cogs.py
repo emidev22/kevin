@@ -18,6 +18,7 @@ async def test_command_extensions_register_cogs_and_groups() -> None:
         for extension in (
             "src.views.discord.cogs.cohorts",
             "src.views.discord.cogs.registration",
+            "src.views.discord.cogs.resources",
             "src.views.discord.cogs.health",
             "src.views.discord.cogs.info",
             "src.views.discord.cogs.status",
@@ -29,25 +30,28 @@ async def test_command_extensions_register_cogs_and_groups() -> None:
         info_group = bot.tree.get_command("info")
 
         assert {"cohorts", "hello", "register", "info", "status"} <= command_names
+        for name in ("credits", "dt", "upb"):
+            group = bot.tree.get_command(name)
+            assert isinstance(group, app_commands.Group)
+            expected = {"balance", "history", "spend", "gain", "sync"}
+            assert {command.name for command in group.commands} == (
+                expected if name == "dt" else expected | {"transfer"}
+            )
+            assert not group.get_command("spend").parameters[1].required
         assert isinstance(registration_group, app_commands.Group)
         player_command = registration_group.get_command("player")
         assert isinstance(player_command, app_commands.Command)
         parameters = {parameter.name: parameter for parameter in player_command.parameters}
         assert parameters["player_name"].required
-        assert not parameters["member"].required
-        character_command = registration_group.get_command("character")
-        assert isinstance(character_command, app_commands.Command)
-        character_parameters = {parameter.name: parameter for parameter in character_command.parameters}
-        assert {"name", "character_class", "species"} <= character_parameters.keys()
-        assert all(character_parameters[name].required for name in ("name", "character_class", "species"))
-        assert {choice.value for choice in character_parameters["character_class"].choices} == {
-            "Envoy",
-            "Mechanic",
-            "Mystic",
-            "Operative",
-            "Solarian",
-            "Soldier",
-            "Witchwarper",
+        assert set(parameters) == {"player_name"}
+        assert {command.name for command in registration_group.commands} == {
+            "player",
+            "character",
+            "pending",
+            "approve",
+            "reject",
+            "retry",
+            "retire",
         }
         assert isinstance(info_group, app_commands.Group)
         assert {command.name for command in info_group.commands} == {"player", "character", "cohort"}
@@ -59,10 +63,12 @@ async def test_command_extensions_register_cogs_and_groups() -> None:
 
 
 @pytest.mark.asyncio
-async def test_register_player_uses_supplied_name_and_sends_public_confirmation(monkeypatch) -> None:
+async def test_register_player_uses_supplied_name_and_sends_private_confirmation(monkeypatch) -> None:
     target = MagicMock(id=123, mention="<@123>")
     interaction = MagicMock()
     interaction.user = target
+    interaction.guild_id = 456
+    monkeypatch.setattr(registration_module.settings, "DISCORD_GUILD_ID", 456)
     interaction.response.send_message = AsyncMock()
 
     session = MagicMock()
@@ -70,15 +76,15 @@ async def test_register_player_uses_supplied_name_and_sends_public_confirmation(
     session_context.__aenter__ = AsyncMock(return_value=session)
     session_context.__aexit__ = AsyncMock(return_value=None)
     monkeypatch.setattr(registration_module, "async_session_maker", lambda: session_context)
-    register_player = AsyncMock(return_value=MagicMock())
-    monkeypatch.setattr(registration_module, "register_player", register_player)
+    register_player = AsyncMock(return_value="Application submitted for GM review.")
+    monkeypatch.setattr(registration_module.onboarding, "apply", register_player)
 
     await RegistrationCog.player.callback(RegistrationCog(), interaction, "Pilot Name")
 
-    register_player.assert_awaited_once_with(session, discord_id=123, player_name="Pilot Name")
+    register_player.assert_awaited_once_with(session, 123, "Pilot Name")
     interaction.response.send_message.assert_awaited_once_with(
-        "Registered **Pilot Name** (<@123>) to the **Vanguard** cohort.",
-        ephemeral=False,
+        "Application submitted for GM review.",
+        ephemeral=True,
     )
 
 

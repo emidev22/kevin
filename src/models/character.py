@@ -5,7 +5,7 @@ from enum import StrEnum
 from typing import TYPE_CHECKING
 from uuid import UUID
 
-from sqlalchemy import text
+from sqlalchemy import BigInteger, CheckConstraint, text
 from sqlalchemy.orm import Mapped
 from sqlmodel import AutoString, Field, Index, Relationship
 
@@ -44,6 +44,9 @@ class Character(BaseTable, table=True):
     """Represents a player character."""
 
     __table_args__ = (
+        CheckConstraint("credits >= 0", name="ck_characters_credits_nonnegative"),
+        CheckConstraint("downtime >= 0", name="ck_characters_downtime_nonnegative"),
+        CheckConstraint("upbs >= 0", name="ck_characters_upbs_nonnegative"),
         Index(
             "idx_one_active_character_per_player",
             "player_id",
@@ -56,9 +59,13 @@ class Character(BaseTable, table=True):
     cohort_id: UUID = Field(foreign_key="cohorts.id", index=True, nullable=False)
 
     name: str = Field(index=True, nullable=False)
-    class_name: CharacterClass = Field(sa_type=AutoString, nullable=False)
-    species: str = Field(nullable=False)
+    class_name: CharacterClass | None = Field(default=None, sa_type=AutoString)
+    species: str | None = None
+    foundry_actor_id: str | None = Field(default=None, unique=True)
+    ledger_thread_id: int | None = Field(default=None, sa_type=BigInteger, unique=True)
     credits: int = Field(default=0, nullable=False)
+    downtime: int = Field(default=0, nullable=False)
+    upbs: int = Field(default=0, nullable=False)
 
     # sa_type=AutoString stores as string in Postgres, validates as StrEnum in Python
     status: CharacterStatus = Field(default=CharacterStatus.ACTIVE, sa_type=AutoString, nullable=False)

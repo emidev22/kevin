@@ -31,10 +31,13 @@ async def show_character_info(
     else:
         embed = discord.Embed(title=character.name, color=discord.Color.blurple())
         embed.add_field(name="Player", value=player.player_name, inline=True)
-        embed.add_field(name="Class", value=character.class_name.value, inline=True)
-        embed.add_field(name="Species", value=character.species, inline=True)
+        embed.add_field(name="Class", value=character.class_name.value if character.class_name else "—", inline=True)
+        embed.add_field(name="Species", value=character.species or "—", inline=True)
         embed.add_field(name="Level", value=str(character.level), inline=True)
         embed.add_field(name="Cohort", value=character.cohort.name, inline=True)
+        embed.add_field(
+            name="Foundry", value=f"Actor.{character.foundry_actor_id}" if character.foundry_actor_id else "Not linked"
+        )
         embed.add_field(name="Credits", value=f"{character.credits:,}", inline=True)
         embed.add_field(name="Created", value=discord.utils.format_dt(character.created_at, style="R"), inline=True)
         await interaction.response.send_message(embed=embed)

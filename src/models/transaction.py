@@ -1,11 +1,11 @@
-"""Transaction database model for credits and downtime tracking."""
+"""Transaction database model for campaign resources."""
 
 import enum
 from typing import TYPE_CHECKING
 from uuid import UUID
 
 from sqlalchemy import BigInteger
-from sqlalchemy.orm import Mapped
+from sqlalchemy.orm import Mapped, relationship
 from sqlmodel import AutoString, Field, Index, Relationship
 
 from src.models.base import BaseTable
@@ -16,15 +16,18 @@ if TYPE_CHECKING:
 
 
 class ResourceType(enum.StrEnum):
-    """The only two resources tracked in the campaign."""
+    """Resources tracked in the campaign."""
 
     CREDITS = "credits"
     DOWNTIME = "downtime"
+    UPBS = "upbs"
 
 
 class TransactionType(enum.StrEnum):
     """Event classification tag for economy auditing."""
 
+    GAIN = "gain"
+    SPEND = "spend"
     SALARY = "salary"  # Monthly turn salary
     LOOT = "loot"  # Mission loot payout
     TRANSFER = "transfer"  # Player-to-player transfer (+/-)
@@ -33,12 +36,16 @@ class TransactionType(enum.StrEnum):
 
 
 class LedgerTransaction(BaseTable, table=True):
-    """Immutable ledger entry for credits or downtime."""
+    """Immutable ledger entry for a campaign resource."""
 
-    __table_args__ = (Index("idx_char_resource_turn", "character_id", "resource", "turn_id"),)
+    __table_args__ = (
+        Index("idx_char_resource_turn", "character_id", "resource", "turn_id"),
+        Index("uq_ledger_interaction_character", "interaction_id", "character_id", unique=True),
+    )
 
     character_id: UUID = Field(foreign_key="characters.id", index=True, nullable=False)
-    turn_id: UUID = Field(foreign_key="turns.id", index=True, nullable=False)
+    turn_id: UUID | None = Field(default=None, foreign_key="turns.id", index=True)
+    interaction_id: int | None = Field(default=None, sa_type=BigInteger)
 
     resource: ResourceType = Field(default=ResourceType.CREDITS, sa_type=AutoString, index=True, nullable=False)
     amount: int = Field(nullable=False, description="+/- amount")
@@ -56,4 +63,4 @@ class LedgerTransaction(BaseTable, table=True):
 
     # Relationships
     character: Mapped[Character] = Relationship(back_populates="transactions")
-    turn: Mapped[Turn] = Relationship()
+    turn: Mapped[Turn | None] = Relationship(sa_relationship=relationship("Turn"))

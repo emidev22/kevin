@@ -20,6 +20,8 @@ class Settings(BaseSettings):
     # Discord Credentials
     DISCORD_TOKEN: SecretStr
     DISCORD_GUILD_ID: int | None = None
+    DISCORD_GM_ROLE_IDS: list[int] = []
+    DISCORD_LEDGER_FORUM_ID: int | None = None
 
     # PostgreSQL Connection Parameters
     POSTGRES_USER: str = "kevin"
@@ -30,6 +32,8 @@ class Settings(BaseSettings):
 
     # Foundry VTT
     FOUNDRY_URL: str = "http://localhost:30000"
+    FOUNDRY_MIDDLEWARE_URL: str | None = None
+    FOUNDRY_ACCESS_URL: str | None = None
     FOUNDRY_API_KEY: SecretStr = SecretStr("mock_foundry_key")
 
     # Web View (Availability Grid)

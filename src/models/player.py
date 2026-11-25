@@ -19,7 +19,8 @@ class Player(BaseTable, table=True):
     discord_id: int = Field(sa_type=BigInteger, unique=True, index=True, nullable=False)
     player_name: str = Field(nullable=False)
     is_gm: bool = Field(default=False, nullable=False)
-    ledger_thread_id: int | None = Field(sa_type=BigInteger, default=None, unique=True)
+    foundry_user_id: str | None = Field(default=None, unique=True)
+    foundry_folder_id: str | None = Field(default=None, unique=True)
 
     # Assigned player tier/cohort (defaults newly created characters to this cohort)
     cohort_id: UUID = Field(foreign_key="cohorts.id", index=True, nullable=False)
