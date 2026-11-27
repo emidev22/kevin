@@ -12,7 +12,7 @@ from src.models.base import BaseTable
 
 if TYPE_CHECKING:
     from src.models.character import Character
-    from src.models.turn import Turn
+    from src.models.cycle import Cycle
 
 MIN_LEVEL = 1
 MAX_LEVEL = 20
@@ -46,7 +46,7 @@ class CohortMilestone(BaseTable, table=True):
         ),
     )
 
-    turn_id: UUID = Field(foreign_key="turns.id", index=True, nullable=False)
+    cycle_id: UUID = Field(foreign_key="cycles.id", index=True, nullable=False)
     cohort_id: UUID = Field(foreign_key="cohorts.id", index=True, nullable=False)
     reached_level: int = Field(nullable=False, description="Milestone level achieved")
     leveled_at: datetime = Field(
@@ -55,5 +55,5 @@ class CohortMilestone(BaseTable, table=True):
     )
 
     # Relationships
-    turn: Mapped[Turn] = Relationship(back_populates="milestones")
+    cycle: Mapped[Cycle] = Relationship(back_populates="milestones")
     cohort: Mapped[Cohort] = Relationship(back_populates="milestones")

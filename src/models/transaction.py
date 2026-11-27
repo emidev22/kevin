@@ -12,7 +12,7 @@ from src.models.base import BaseTable
 
 if TYPE_CHECKING:
     from src.models.character import Character
-    from src.models.turn import Turn
+    from src.models.cycle import Cycle
 
 
 class ResourceType(enum.StrEnum):
@@ -28,7 +28,7 @@ class TransactionType(enum.StrEnum):
 
     GAIN = "gain"
     SPEND = "spend"
-    SALARY = "salary"  # Monthly turn salary
+    SALARY = "salary"  # Monthly cycle salary
     LOOT = "loot"  # Mission loot payout
     TRANSFER = "transfer"  # Player-to-player transfer (+/-)
     DOWNTIME = "downtime"  # Spent during downtime
@@ -39,19 +39,19 @@ class LedgerTransaction(BaseTable, table=True):
     """Immutable ledger entry for a campaign resource."""
 
     __table_args__ = (
-        Index("idx_char_resource_turn", "character_id", "resource", "turn_id"),
+        Index("idx_char_resource_cycle", "character_id", "resource", "cycle_id"),
         Index("uq_ledger_interaction_character", "interaction_id", "character_id", unique=True),
     )
 
     character_id: UUID = Field(foreign_key="characters.id", index=True, nullable=False)
-    turn_id: UUID | None = Field(default=None, foreign_key="turns.id", index=True)
+    cycle_id: UUID | None = Field(default=None, foreign_key="cycles.id", index=True)
     interaction_id: int | None = Field(default=None, sa_type=BigInteger)
 
     resource: ResourceType = Field(default=ResourceType.CREDITS, sa_type=AutoString, index=True, nullable=False)
     amount: int = Field(nullable=False, description="+/- amount")
 
     transaction_type: TransactionType = Field(sa_type=AutoString, nullable=False)
-    description: str = Field(nullable=False, description="System context (e.g. 'Turn 4 Salary', 'Bought Medpatch')")
+    description: str = Field(nullable=False, description="System context (e.g. 'Cycle 4 Salary', 'Bought Medpatch')")
     user_notes: str | None = Field(default=None, description="Player/GM roleplay note (added via modal or reply)")
 
     # Audit & Discord Linking
@@ -63,4 +63,4 @@ class LedgerTransaction(BaseTable, table=True):
 
     # Relationships
     character: Mapped[Character] = Relationship(back_populates="transactions")
-    turn: Mapped[Turn | None] = Relationship(sa_relationship=relationship("Turn"))
+    cycle: Mapped[Cycle | None] = Relationship(sa_relationship=relationship("Cycle"))

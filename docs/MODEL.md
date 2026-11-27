@@ -1,10 +1,6 @@
-# 🗄️ Database Architecture & Entity Specifications
+# Implemented database models
 
-This document reflects the schema currently implemented in [src/models](../src/models). It is the authoritative description of the data layer that exists in code today.
-
-Important: this is not a specification for a broader future game system. Several larger campaign tables referenced in older planning docs, such as missions, plots, rosters, or compendium tables, are not present in the current implementation and are intentionally called out as future work below.
-
----
+This document describes the campaign schema in [src/models](../src/models). See the [roadmap](../ROADMAP.md) for planned workflows and the [compendium guide](compendium.md) for the implemented compendium schema.
 
 ## 1. Current implemented model set
 
@@ -12,23 +8,40 @@ Important: this is not a specification for a broader future game system. Several
 erDiagram
     PLAYERS ||--o{ CHARACTERS : "owns"
     COHORTS ||--o{ CHARACTERS : "groups"
-    TURNS ||--o{ COHORT_MILESTONES : "records"
+    CYCLES ||--o{ COHORT_MILESTONES : "records"
     COHORTS ||--o{ COHORT_MILESTONES : "advances"
     PLAYERS }o--|| COHORTS : "defaults new characters to"
 
-    PLAYERS ||--o{ LEDGER_TRANSACTIONS : "has"
+    CHARACTERS |o--o| REGISTRATIONS : "approval record"
     CHARACTERS ||--|| CHARACTER_ATTRIBUTES : "has"
     CHARACTERS ||--o{ CHARACTER_SKILLS : "has"
     CHARACTERS ||--o{ LEDGER_TRANSACTIONS : "logs"
-    TURNS ||--o{ LEDGER_TRANSACTIONS : "tracks"
+    CYCLES |o--o{ LEDGER_TRANSACTIONS : "tracks"
 
     PLAYERS {
         uuid id PK
         bigint discord_id UK
         string player_name
         boolean is_gm
-        bigint ledger_thread_id "nullable, unique"
+        string foundry_user_id UK "nullable"
+        string foundry_folder_id UK "nullable"
         uuid cohort_id FK
+        datetime created_at
+    }
+
+    REGISTRATIONS {
+        uuid id PK
+        bigint discord_id
+        string name
+        boolean is_character
+        uuid character_id FK,UK "nullable"
+        string state
+        bigint reviewer_id "nullable"
+        string reason "nullable"
+        string foundry_user_id "nullable"
+        string foundry_folder_id "nullable"
+        string foundry_actor_id "nullable"
+        boolean provisioned
         datetime created_at
     }
 
@@ -40,7 +53,7 @@ erDiagram
         datetime created_at
     }
 
-    TURNS {
+    CYCLES {
         uuid id PK
         int number UK
         string title "nullable"
@@ -53,7 +66,7 @@ erDiagram
 
     COHORT_MILESTONES {
         uuid id PK
-        uuid turn_id FK
+        uuid cycle_id FK
         uuid cohort_id FK
         int reached_level
         datetime leveled_at
@@ -65,7 +78,13 @@ erDiagram
         uuid player_id FK
         uuid cohort_id FK
         string name
+        string class_name "nullable"
+        string species "nullable"
+        string foundry_actor_id UK "nullable"
+        bigint ledger_thread_id UK "nullable"
         int credits
+        int downtime
+        int upbs
         enum status
         datetime created_at
     }
@@ -98,7 +117,8 @@ erDiagram
     LEDGER_TRANSACTIONS {
         uuid id PK
         uuid character_id FK
-        uuid turn_id FK
+        uuid cycle_id FK "nullable"
+        bigint interaction_id "nullable"
         enum resource
         int amount
         enum transaction_type
@@ -140,7 +160,7 @@ Fields:
 - `discord_id`: `BigInteger`, unique, indexed, required
 - `player_name`: `str`, required
 - `is_gm`: `bool`, default `False`
-- `ledger_thread_id`: `BigInteger | None`, optional and unique
+- `foundry_user_id`, `foundry_folder_id`: optional, unique Foundry identifiers
 - `cohort_id`: `UUID`, required foreign key to `cohorts.id`, indexed
 
 Relationships:
@@ -151,13 +171,18 @@ Notes:
 - This is the Discord-linked human identity record.
 - There is no separate account or auth table in the current implementation.
 
-### `Turn`
-Defined in [src/models/turn.py](../src/models/turn.py).
+### `Registration`
+Defined in [src/models/registration.py](../src/models/registration.py).
+
+Records a Discord user's pending or reviewed player or character application. Stores the character link when applicable, reviewer and reason, Foundry provisioning IDs, and provisioning status. The Discord user ID identifies the applicant even before a Player exists.
+
+### `Cycle`
+Defined in [src/models/cycle.py](../src/models/cycle.py).
 
 Fields:
 - `number`: `int`, unique, indexed, required
 - `title`: `str | None`, optional
-- `status`: `TurnStatus`, default `INTAKE`
+- `status`: `CycleStatus`, default `INTAKE`
 - `started_at`: UTC `datetime`, required
 - `ended_at`: `datetime | None`, optional
 - `coordinator_notes`: `str | None`, optional
@@ -170,6 +195,8 @@ Enum values:
 
 Relationships:
 - `milestones`: list of `CohortMilestone`
+
+The stored model supports cycle metadata and milestones. Date-range validation, demand collection, and mission management are planned.
 
 ### `Cohort`
 Defined in [src/models/cohort.py](../src/models/cohort.py).
@@ -192,13 +219,13 @@ Notes:
 Defined in [src/models/cohort.py](../src/models/cohort.py).
 
 Fields:
-- `turn_id`: `UUID`, required, FK to `turns.id`
+- `cycle_id`: `UUID`, required, FK to `cycles.id`
 - `cohort_id`: `UUID`, required, FK to `cohorts.id`
 - `reached_level`: `int`, required
 - `leveled_at`: UTC `datetime`, required
 
 Relationships:
-- `turn`: `Turn`
+- `cycle`: `Cycle`
 - `cohort`: `Cohort`
 
 ### `Character`
@@ -208,7 +235,10 @@ Fields:
 - `player_id`: `UUID`, required, FK to `players.id`
 - `cohort_id`: `UUID`, required, FK to `cohorts.id`
 - `name`: `str`, required, indexed
-- `credits`: `int`, default `0`, required
+- `class_name` and `species`: optional character details
+- `foundry_actor_id`: optional, unique actor identifier
+- `ledger_thread_id`: optional, unique Discord forum thread ID
+- `credits`, `downtime`, `upbs`: required integer balances, each defaulting to zero and constrained to be nonnegative
 - `status`: `CharacterStatus`, default `ACTIVE`
 
 Enum values:
@@ -280,7 +310,8 @@ Defined in [src/models/transaction.py](../src/models/transaction.py).
 
 Fields:
 - `character_id`: `UUID`, required, FK to `characters.id`
-- `turn_id`: `UUID`, required, FK to `turns.id`
+- `cycle_id`: `UUID | None`, optional, FK to `cycles.id`
+- `interaction_id`: optional Discord ID, unique per character when present
 - `resource`: `ResourceType`, default `CREDITS`
 - `amount`: `int`, required, signed delta
 - `transaction_type`: `TransactionType`, required
@@ -291,67 +322,10 @@ Fields:
 - `ledger_message_id`: `BigInteger | None`, optional
 
 Enum values:
-- `ResourceType.CREDITS`, `ResourceType.DOWNTIME`
-- `TransactionType.SALARY`, `LOOT`, `TRANSFER`, `DOWNTIME`, `MANUAL`
+- `ResourceType.CREDITS`, `ResourceType.DOWNTIME`, `ResourceType.UPBS`
+- `TransactionType.GAIN`, `SPEND`, `SALARY`, `LOOT`, `TRANSFER`, `DOWNTIME`, `MANUAL`
 
 Notes:
-- This is the current ledger/audit model for credits and downtime events.
-- The design is append-only transaction history rather than a re-derived balance snapshot.
-
----
-
-## 4. Mismatches between the older design and the current implementation
-
-The previous design document described a broader future campaign schema than the code currently contains. The key mismatches are:
-
-1. `Player` field naming
-   - Old docs described `name`.
-   - The code uses `player_name`.
-
-2. Cohort default level
-   - Old docs described a default of `5`.
-   - The code uses `1`.
-
-3. Skill schema structure
-   - Old docs used `skill_slug`, `is_lore`, and a string-like rank model.
-   - The code uses `slug`, `skill_type`, integer `rank`, and `has_untrained_improvisation`.
-
-4. Ledger transaction structure
-   - Old docs modeled a generic `CREDIT_TRANSACTIONS` table with a simplified transaction type.
-   - The code includes `resource`, `transaction_type`, `authorizer_discord_id`, `originating_message_url`, and `ledger_message_id`.
-
-5. Missing tables in the live implementation
-   - There are no current models for `PLOTS`, `MISSIONS`, `MISSION_ROSTERS`, or `SYSTEM_COMPENDIUM`.
-   - Those are feature ideas or planned future expansions, not current schema.
-
-6. Table naming convention
-   - The code automatically pluralizes table names with `BaseTable.__tablename__`.
-   - Actual names are plural snake_case forms like `cohort_milestones` and `ledger_transactions`.
-
----
-
-## 5. Planned but not implemented yet
-
-The following concepts may appear in the broader roadmap but are not part of the current schema:
-
-- GM-controlled plots
-- Mission generation and recruitment
-- Mission roster tracking
-- Compendium or lore references
-- Additional resource types beyond credits and downtime
-
-These should be treated as extension layers or future work rather than the source-of-truth schema.
-
----
-
-## 6. Summary
-
-The current database layer is centered on:
-
-- players and their characters
-- campaign turn progression
-- cohort milestones and level grouping
-- derived skill evaluation
-- append-only ledger and resource transactions
-
-That is the model set that exists in the code under [src/models](../src/models), and it is the schema this document describes.
+- The application commits append-only ledger entries and character balance updates in the same transaction. A transfer records both sides atomically.
+- Discord receipt publication follows the commit. Its message ID supports retry and reconciliation.
+- Mission associations are planned. Ledger entries can currently reference a cycle.

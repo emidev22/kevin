@@ -7,72 +7,20 @@
 [![ORM](https://img.shields.io/badge/SQLModel-0.0.50-009688)](https://sqlmodel.tiangolo.com)
 [![Linter](https://img.shields.io/badge/Ruff-Linter%20%26%20Formatter-orange)](https://docs.astral.sh/ruff/)
 
-**Kevin** is a Discord-native operations bot built to manage **Spacemarch**, a high-concurrency *Starfinder 2e (SF2e)* MMOTTRPG campaign spanning ~30 structured monthly turns for ~50 players and ~10 GMs.
+**Kevin** is a Discord-native operations bot built to manage **Spacemarch**, a high-concurrency *Starfinder 2e (SF2e)* MMOTTRPG campaign spanning ~30 structured monthly cycles for ~50 players and ~10 GMs.
 
-Kevin automates table matchmaking, character synchronization with Foundry VTT, append-only economic ledgers, Paizo treasure-by-level audits, and SF2e rules-accurate dice rolling.
+Kevin currently provides player and character onboarding, cohort and character lookup, retryable Foundry provisioning, and public character ledgers for credits, downtime, and UPBs. The embedded Starfinder 2e compendium has a CLI and async search. Cycle and mission workflows, Timeful scheduling, Foundry stat imports and inventory operations, Discord compendium lookup, and XWiki are planned work.
 
-### Starfinder 2e Compendium
+- [Roadmap and domain requirements](ROADMAP.md)
+- [Repository handoff and verification status](AGENTS.md)
+- [Implemented database models](docs/MODEL.md)
+- [Compendium guide](docs/compendium.md)
 
-The Compendium is embedded at `src/compendium`, with Wayfinder JSONL snapshots
-as its canonical acquired data and Kevin's PostgreSQL database as its runtime
-store. It uses isolated SQLModel metadata and Kevin's existing async database
-session factory; it is not a separate service or database.
+## Architecture
 
-See [the Compendium guide](./docs/compendium.md) for the async getter API,
-snapshot/model workflow, seeding, Alembic integration, and exports.
+Kevin uses Python 3.14, discord.py, async SQLModel, PostgreSQL, Alembic, uv, and Ruff. Discord cogs in `src/views/discord` call application workflows in `src/application`. Campaign models live in `src/models`, with persistence-oriented helpers in `src/services`.
 
----
-
-## 🏛️ Architecture: Hexagonal-Inspired
-
-Kevin is organized around a hexagonal (ports-and-adapters) direction, separating campaign models and application workflows from persistence and delivery concerns. These boundaries are still evolving:
-
-* **Models (`src/models/`):** Campaign entities and domain calculations.
-* **Application (`src/application/`):** Use cases and startup workflows.
-* **Services (`src/services/`):** Persistence-oriented operations.
-* **Views (`src/views/`):** Intended Discord and web delivery adapters, under development. Discord commands load as extensions and are organized into theme-specific Cogs; related subcommands share a `GroupCog`.
-
----
-
-## 🚀 Key Systems
-
-### 1. Foundry VTT Character Ingestion
-
-* **Folder-Assisted Discovery:** Scans player folders (`Spacemarch Players / <Player> / Active`) in Foundry for one-click setup.
-* **Immutable Persistence:** Binds characters via permanent `foundry_actor_id` in PostgreSQL so moving tokens into mission folders never breaks campaign state.
-* **Dynamic Party Sheets:** Automatically provisions temporary Foundry `party` actors for locked mission rosters.
-
-### 2. Turn Engine & Schedule-Aware Matchmaking
-
-* **Intake Window:** Players submit monthly availability via a mobile-friendly web touch grid authenticated with one-time Discord magic links.
-* **Curated Signups:** Ranked choice mission voting (1st, 2nd, 3rd) that automatically hides tables with zero schedule overlap.
-* **Bipartite Matcher:** Optimizes table assignments based on preferences, schedule compatibility, and player participation parity.
-
-### 3. Transparent Player Ledgers (`#player-ledgers`)
-
-* DMs are completely deprecated in favor of individual, persistent forum threads per player.
-* Features a pinned living dossier embed tracking character stats, credits, and turn status.
-* Interactive receipt feed with Discord **`[ Jump to Source ]`** links and **`[ Add / Edit Note ]`** buttons.
-
-### 4. Economy & Knaster's Fair-Division Loot
-
-* **Materialized Balance:** Cached scalar balance on `Player` for $O(1)$ reads paired with an immutable `CreditTransaction` log.
-* **Treasure by Level:** GM loot pools are budgeted against Paizo's official SF2e encounter guidelines.
-* **Zero-Sum Dividend:** Liquidates unclaimed gear at 50% resale and calculates mathematically fair credit dividends across the table.
-* **Escrow Salaries:** Monthly mission salaries are locked until table After-Action Reports (AARs) are submitted.
-
----
-
-## 🛠️ Tech Stack & Tooling
-
-* **Runtime:** Python 3.14 (PEP 649 deferred annotations enabled)
-* **Package Manager:** `uv` (Astral)
-* **Linter & Formatter:** `ruff` with strict typing (`TC`, `ASYNC`, `ANN`, `B`)
-* **Persistence:** PostgreSQL 16 (Docker Compose) + `SQLModel`
-* **Migrations:** `alembic` (Async template via `asyncpg`)
-* **Micro-Service:** `fastapi` + `uvicorn` (Availability Grid)
-
----
+Kevin owns campaign membership, organization, resources, and history. Foundry owns character sheets and inventory. Timeful owns availability, and XWiki owns campaign documentation. The embedded Compendium uses Wayfinder snapshots and a dedicated PostgreSQL schema.
 
 ## 🏁 Quickstart
 
@@ -93,7 +41,7 @@ uv sync
 
 ```bash
 cp .env.example .env
-# Edit .env with your DISCORD_TOKEN and DISCORD_GUILD_ID
+# Set your development guild ID, Discord token, and database connection
 ```
 
 ### 3. Start Database & Run Migrations
@@ -134,7 +82,7 @@ For onboarding, configure `DISCORD_GUILD_ID`, `DISCORD_GM_ROLE_IDS`,
 Install the Foundry SDK revision that supports caller-supplied IDs into Kevin's
 environment. For sibling development checkouts, use
 `uv pip install -e ../kevin-foundry/python-client`. Enable the middleware and
-apply the registration migration before testing approval. Foundry setup can be
+apply all migrations before testing approval. Foundry setup can be
 retried after approval. The consent questionnaire is not required for this flow.
 
 Docker Compose shortcuts:

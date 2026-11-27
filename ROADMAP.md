@@ -1,84 +1,75 @@
-# 🗺️ Kevin Project Roadmap
+# Kevin project roadmap
 
-A phased delivery plan for the Spacemarch MMOTTRPG Discord Operations Bot.
+Kevin supports Spacemarch, a persistent Starfinder 2e campaign with rotating mission groups and multiple GMs. The [README](README.md) describes the working bot and local setup. [AGENTS.md](AGENTS.md) records the repository handoff and verification status. [The model reference](docs/MODEL.md) describes the implemented schema.
 
----
+## Application boundaries
 
-## Phase 0: Foundations & Infrastructure ✅ [COMPLETE]
-- [x] Python 3.14 + `uv` package manager setup
-- [x] Docker & Docker Compose setup for local PostgreSQL 16
-- [x] Async SQLModel engine & session dependency injection
-- [x] Async Alembic migration pipeline configured
-- [x] Discord bot gateway connection & instant dev guild slash command sync
-- [x] Baseline `/hello` diagnostic command operational
-- [x] Ruff linting, formatting, and strict type checking rules configured
+- **Kevin** runs on Python and discord.py. PostgreSQL owns campaign identity, permissions, consent, cohorts, cycles, missions, GM assignments, signups, attendance, scheduling decisions, and character resource balances and transactions.
+- **Discord** is the primary interface. Use slash commands for quick actions, forms for structured input, buttons or selects for mission signup, and private responses or DMs for sensitive information. Store IDs for persistent announcements and threads so they can be updated in place.
+- **Foundry v14 and Starfinder 2e** own the character sheet, inventory, equipment, and calculated statistics in one world. Use the companion module, middleware, and Python SDK. Use browserless document operations where supported and an initialized Foundry client for system preparation. Inspect supported operations before extending the integration.
+- **Timeful** owns availability responses and visualization. Use the existing fork's authenticated REST and WebSocket interfaces and stable external IDs. Read `KEVIN_INTEGRATION.md` and inspect the server before building the client.
+- **XWiki** owns campaign documentation. Kevin's embedded Wayfinder compendium provides searchable, read-only SF2e rules and item records independently of Foundry.
 
----
+## 1. Verify onboarding and the ledger
 
-## Phase 1: In-Database Characters & Ledger Engine 🚧 [CURRENT]
-- [ ] Data Models:
-  - [ ] Implement `src/models/actor.py` (Character linked to Player, optional `foundry_actor_id`, `actor_type`).
-  - [ ] Implement `src/models/transaction.py` (`CreditTransaction` append-only ledger).
-  - [ ] Run Alembic migrations for new models.
-- [ ] Player & Character Management:
-  - [ ] Slash command: `/player register` (Initializes Player record).
-  - [ ] Slash command / Modal: `/character create` (Creates in-database PC).
-  - [ ] Slash command: `/character list` and `/character view` (Displays character sheet embed).
-- [ ] Player Ledger Subsystem (`#player-ledgers`):
-  - [ ] Service to provision player's dedicated forum thread.
-  - [ ] Pinned living dossier card embed with current credits and character stats.
-  - [ ] Slash command: `/ledger balance` and `/ledger history`.
-  - [ ] Transaction service with atomic scalar balance updates + receipt dispatch to thread.
-  - [ ] Receipt UI: `[ Add Note ]` modal for player annotations.
+Apply the migration chain to disposable PostgreSQL and sync commands in a development guild. Verify separate player and character approvals, an unavailable Foundry service followed by retry, ledger forum creation and thread membership, retirement or death, and a subsequent character. Check the three resource groups, permissions, both sides of transfers, receipt recovery, interaction retries, and concurrent transfers.
 
----
+Player approval activates membership and provisions a passwordless Foundry player account and personal folder. External Discord authentication protects Foundry access. Kevin provisions a blank actor after separate GM approval of a character application. Players finish their sheets in Foundry. Keep one active Kevin character per player and preserve retired or deceased characters, actor links, and ledgers. GM Foundry accounts are managed separately.
 
-## Phase 2: Mission Operations & Table Organization 🎯
-- [ ] Mission Lifecycle Models:
-  - [ ] Implement `src/models/mission.py` (`Mission`, `MissionRoster`, `MissionStatus`).
-- [ ] Mission Operations:
-  - [ ] GM Slash command: `/mission pitch` (Formats pitch card to mission board).
-  - [ ] Interactive roster management (Join, Leave, Standby queue).
-  - [ ] Table locking & dedicated coordination thread creation.
-- [ ] Scheduling & Alerts:
-  - [ ] Overlapping availability confirmation embed.
-  - [ ] Localized Discord timestamps (`<t:...:F>`, `<t:...:R>`).
-  - [ ] 1-click Google Calendar URL generation.
-  - [ ] Automated thread reminder pings (24h and 1h prior).
+Credits, downtime, and UPBs share one append-only ledger. Players can inspect, gain, and spend their own resources. Authorized GMs can target other players. Credits and UPBs can transfer atomically between active characters. Downtime spending accepts an arbitrary affordable amount and an optional comment. Keep the flow direct, without an activity catalogue or approval step. Record administrative corrections as new transactions. Keep UPBs solely in Kevin. Record mission associations on reward transactions when the mission model exists.
 
----
+## 2. Build cycles, mission publication, and participation
 
-## Phase 3: Wiki Integration (BookStack) 📖
-- [ ] BookStack Client:
-  - [ ] Build `src/controllers/bookstack_controller.py` with `httpx`.
-- [ ] After-Action Reports (AAR):
-  - [ ] Table wrap-up trigger: `/mission complete`.
-  - [ ] Structured debrief modal (Outcome, key discoveries, consequences).
-  - [ ] Automated Markdown/HTML generation via Jinja2 template.
-  - [ ] Publish page to BookStack via REST API and return wiki link to Discord.
-  - [ ] Dispatch high-level summary to `#flotilla-news-wire`.
+- A GM opens a cycle with an inclusive date range. Announce it in Discord and collect participation intent so GMs can inspect demand by cohort. Keep cycle history after closure. Keep the display label independent of the domain model.
+- Cohorts are persistent campaign groups. Players and GMs can inspect rosters. Moving a player to another cohort requires GM authorization.
+- A GM drafts a mission with a title, hook, cohort, capacity, and assigned GM. Publish it with current slots and roster through an interactive Discord announcement and a persistent discussion thread. Update the existing presentation when mission details, roster, or schedule change.
+- Implement join, leave, and switch as transactional operations, with at most one ordinary slot per player per cycle and no waitlists. Switching releases the old slot only if the new slot can be claimed. Enforce capacity under concurrent joins. Mission participation belongs to the player and survives character death. Keep GM assignment separate so a GM may run multiple missions and also occupy one ordinary player slot. Support authorized roster adjustments and GM reassignment.
+- Record cancellation explicitly. On completion, the GM records actual attendance separately from signups. Retain prior participation and support queries for the last mission attended. Make completion and rewards safe to retry.
 
----
+## 3. Connect Timeful and confirm schedules
 
-## Phase 4: Foundry VTT Integration 🎲
-- [ ] Foundry REST Client:
-  - [ ] Build `src/controllers/foundry_controller.py`.
-  - [ ] Scan and parse character snapshot data from Foundry actor JSON.
-- [ ] VTT Sync:
-  - [ ] Command: `/character link-foundry` (Binds existing in-db character to Foundry actor).
-  - [ ] Command: `/character sync` (Pulls latest level, HP, and skill proficiencies into `system_data`).
-  - [ ] Dynamic Party Sheet creation in Foundry for locked mission rosters.
+Create one shared Timeful schedule per cycle. Provide the availability link in Discord, including privately where appropriate. Players authenticate with Discord, enter availability manually, and can edit it at any time. Personal Google Calendar synchronization is optional.
 
----
+Derive mission views from the shared responses filtered to signed-up players and the assigned GM. Use Timeful's existing mission filters, including deduplication and the adjusted heatmap denominator for combined rosters. Refresh recommendations when availability, roster, or GM assignment changes. Show partial attendance and who can attend. Flag slots without the assigned GM as unavailable for ordinary scheduling. Keep scoring replaceable.
 
-## Phase 5: Economy Audits, Rules & Polish 🔮
-- [ ] Loot & Economy:
-  - [ ] Paizo SF2e "Treasure by Level" encounter budget tables.
-  - [ ] Knaster's fair-division loot dividend calculation & settlement.
-  - [ ] Escrow salary release upon AAR submission.
-- [ ] SF2e Rules & Roll Engine:
-  - [ ] Modifier stacking rules (`Attribute + Proficiency + Circumstance/Item/Status/Untyped`).
-  - [ ] Fortune/Misfortune cancellation & secret roll routing.
-  - [ ] Interactive `/roll` UI with post-roll modifier adjustment buttons.
-- [ ] Sector Map & Heat Engine:
-  - [ ] 7 orbital nodes topology and monthly flotilla migration voting.
+The GM confirms the final slot. Kevin persists it, updates the Discord announcement and discussion, and creates the Google Calendar event. Event creation does not require each participant to authorize Google Calendar.
+
+## 4. Extend campaign administration and consent
+
+GMs have equal campaign authority. Keep technical and infrastructure administration separate. Enforce permissions in application services using configured Discord roles and campaign state. Support suspension, removal, and reinstatement with an audit record of who acted and why. Privately notify the affected player and prevent suspended or removed players from participating in active missions while retaining their history.
+
+Consent is a planned part of registration. Design configurable questions concerning sensitive themes, direct involvement of a player's character, and interactions between characters. Allow players to revise their responses. Keep answers private and support access for authorized GMs preparing a mission involving those players. GMs apply the boundaries in play. The current registration flow runs without a questionnaire while its content and visibility policies are defined.
+
+## 5. Import character statistics and add Discord rolls
+
+Use the Foundry module's manual prepared-statistics JSON export to update the active Kevin character's cache. Import attributes, skills and Lore, saves, Perception, AC, and modifier breakdowns. Display basic character identity, class, level, and relevant statistics in Discord. Provide skill checks, saves, Perception checks, and generic rolls. Show the die, modifiers, and total. Use cached base modifiers and explicit situational modifiers. Populate skills from the export and keep Foundry authoritative for system calculations. The initial workflow uses manual export and import.
+
+## 6. Connect compendium, inventory, and rewards
+
+Expose Discord search for rules and items with readable mechanical details and links to original rules sources when available. Reuse the same compendium record in purchases, reward grants, and loot. Map it to Foundry by stable identifiers.
+
+Let players and authorized GMs inspect inventory and request supported add or remove operations for the active actor. Track requested and completed operations separately using stable operation IDs. Reconcile associated resource transactions so a failed Foundry operation cannot silently consume payment. Defer equipment and investment workflows until needed and supported.
+
+Use actual mission attendees as the initial eligible recipients for rewards and loot. Let GMs record items and resources obtained, then use the shared ledger and inventory workflows to settle confirmed distributions. Preserve the Pathfinder loot partitioner as a possible reference. Starfinder distribution and compensation rules remain open.
+
+## 7. Integrate XWiki
+
+Inspect the deployment and API before writing the client. Let players search campaign information from Discord and receive relevant results, excerpts where available, and direct page links. Put authentication and API details behind the XWiki client. Associate mission reports with completed missions and publish them once the template and publication workflow are agreed.
+
+## Open campaign decisions
+
+- Consent questions, answer categories, and access policy.
+- Cohort progression and mission demand weighting.
+- Scheduling recommendation scoring and notification or reminder policy.
+- Salary calculation and distribution.
+- UPB acquisition, transfer-specific rules, crafting, and conversion. Player-to-player UPB transfers are allowed.
+- Starfinder loot division and compensation.
+- Mission report template and XWiki publication workflow.
+
+Implement the surrounding workflows with replaceable policy decisions. Ask about a specific undecided rule when it materially blocks work.
+
+## Implementation constraints
+
+Use application services for business rules and PostgreSQL constraints and transactions for invariants. Preserve approved state when Discord or external integrations fail. Store enough information to reconcile external effects and make provisioning, signup, completion, rewards, and inventory operations safe to retry. Keep integrations behind their own clients and use test doubles when testing unavailable services. Verify permissions, resource consistency, capacity, and replay handling as those workflows are developed. Deploy only with explicit permission.
+
+V1 focuses on campaign operations. Out of scope are Discord character creation and build validation, automatic leveling and individual XP, attendance penalties, combat tracking, a second inventory or availability store, automatic GM provisioning or retirement, multiple Foundry worlds, a second scheduling bot, mandatory Google authorization, Foundry server-side code injection, additional resources, automatic conversion and crafting before requirements are agreed, general-purpose wiki editing, other wiki platforms, AI lore answers, and narrative, NPC, social, or polling automation.
