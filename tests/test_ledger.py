@@ -1,11 +1,27 @@
 from types import SimpleNamespace
+from typing import cast
 from unittest.mock import AsyncMock, MagicMock
 from uuid import uuid4
 
 import pytest
 
 from src.application import ledger
-from src.models.transaction import ResourceType, TransactionType
+from src.models.transaction import LedgerTransaction, ResourceType, TransactionType
+from src.views.discord.character_ledgers import receipt
+
+
+def test_receipt_formats_resource_loaded_as_a_string():
+    entry = LedgerTransaction(
+        character_id=uuid4(),
+        resource=ResourceType.UPBS,
+        amount=-5,
+        transaction_type=TransactionType.TRANSFER,
+        description="Transfer to Recipient",
+        authorizer_discord_id=20,
+    )
+    # The AutoString column hydrates a plain string from PostgreSQL.
+    entry.resource = cast("ResourceType", "upbs")
+    assert receipt(entry).startswith("**-5 upbs** · Transfer to Recipient · <@20>")
 
 
 @pytest.mark.asyncio

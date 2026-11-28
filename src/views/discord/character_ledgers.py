@@ -53,7 +53,7 @@ def receipt(entry: LedgerTransaction) -> str:
     """Show the signed delta, author, and optional public comment."""
     description = discord.utils.escape_markdown(entry.description[:250])
     message = (
-        f"**{entry.amount:+,} {entry.resource.value}** · {description} · <@{entry.authorizer_discord_id}>"
+        f"**{entry.amount:+,} {entry.resource}** · {description} · <@{entry.authorizer_discord_id}>"
         f" · {discord.utils.format_dt(entry.created_at, style='f')}"
     )
     if entry.user_notes:

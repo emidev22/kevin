@@ -31,7 +31,7 @@ async def show_character_info(
     else:
         embed = discord.Embed(title=character.name, color=discord.Color.blurple())
         embed.add_field(name="Player", value=player.player_name, inline=True)
-        embed.add_field(name="Class", value=character.class_name.value if character.class_name else "—", inline=True)
+        embed.add_field(name="Class", value=character.class_name or "—", inline=True)
         embed.add_field(name="Species", value=character.species or "—", inline=True)
         embed.add_field(name="Level", value=str(character.level), inline=True)
         embed.add_field(name="Cohort", value=character.cohort.name, inline=True)
