@@ -9,6 +9,7 @@ from sqlalchemy import text
 from sqlmodel import select
 
 from src.config import settings
+from src.integrations.foundry import APIError, FoundryClient
 from src.models.character import Character, CharacterStatus
 from src.models.player import Player
 from src.models.registration import Registration
@@ -135,10 +136,6 @@ async def provision(
         return "Foundry setup is complete."
     if not settings.FOUNDRY_MIDDLEWARE_URL or not settings.FOUNDRY_ACCESS_URL:
         return "Foundry setup is pending. The integration URLs are missing."
-    try:
-        from kevin_foundry import APIError, FoundryClient
-    except ImportError:
-        return "Foundry setup is pending. The Foundry SDK is missing."
 
     async def ensure(collection: Any, document_id: str, **values: str) -> Any:
         try:

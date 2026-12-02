@@ -6,7 +6,7 @@ Kevin supports Spacemarch, a persistent Starfinder 2e campaign with rotating mis
 
 - **Kevin** runs on Python and discord.py. PostgreSQL owns campaign identity, permissions, consent, cohorts, cycles, missions, GM assignments, signups, attendance, scheduling decisions, and character resource balances and transactions.
 - **Discord** is the primary interface. Use slash commands for quick actions, forms for structured input, buttons or selects for mission signup, and private responses or DMs for sensitive information. Store IDs for persistent announcements and threads so they can be updated in place.
-- **Foundry v14 and Starfinder 2e** own the character sheet, inventory, equipment, and calculated statistics in one world. Use the companion module, middleware, and Python SDK. Use browserless document operations where supported and an initialized Foundry client for system preparation. Inspect supported operations before extending the integration.
+- **Foundry v14 and Starfinder 2e** own the character sheet, inventory, equipment, and calculated statistics in one world. Starforge deploys Foundry and its REST middleware together and installs Fluxgate. Kevin connects to the middleware through its built-in Python client. Use browserless document operations where supported and an initialized Foundry client for system preparation. Inspect supported operations before extending the integration.
 - **Timeful** owns availability responses and visualization. Use the existing fork's authenticated REST and WebSocket interfaces and stable external IDs. Read `KEVIN_INTEGRATION.md` and inspect the server before building the client.
 - **XWiki** owns campaign documentation. Kevin's embedded Wayfinder compendium provides searchable, read-only SF2e rules and item records independently of Foundry.
 
@@ -42,7 +42,7 @@ Consent is a planned part of registration. Design configurable questions concern
 
 ## 5. Import character statistics and add Discord rolls
 
-Use the Foundry module's manual prepared-statistics JSON export to update the active Kevin character's cache. Import attributes, skills and Lore, saves, Perception, AC, and modifier breakdowns. Display basic character identity, class, level, and relevant statistics in Discord. Provide skill checks, saves, Perception checks, and generic rolls. Show the die, modifiers, and total. Use cached base modifiers and explicit situational modifiers. Populate skills from the export and keep Foundry authoritative for system calculations. The initial workflow uses manual export and import.
+Use Fluxgate's manual prepared-statistics JSON export to update the active Kevin character's cache. Import attributes, skills and Lore, saves, Perception, AC, and modifier breakdowns. Display basic character identity, class, level, and relevant statistics in Discord. Provide skill checks, saves, Perception checks, and generic rolls. Show the die, modifiers, and total. Use cached base modifiers and explicit situational modifiers. Populate skills from the export and keep Foundry authoritative for system calculations. The initial workflow uses manual export and import.
 
 ## 6. Connect compendium, inventory, and rewards
 

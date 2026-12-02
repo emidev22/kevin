@@ -83,10 +83,11 @@ Basic Discord commands:
 
 For onboarding, configure `DISCORD_GUILD_ID`, `DISCORD_GM_ROLE_IDS`,
 `FOUNDRY_MIDDLEWARE_URL`, `FOUNDRY_API_KEY`, and `FOUNDRY_ACCESS_URL`.
-Install the Foundry SDK revision that supports caller-supplied IDs into Kevin's
-environment. For sibling development checkouts, use
-`uv pip install -e ../tongs/python-client`. Enable the middleware and
-apply all migrations before testing approval. Foundry setup can be
+The Starforge REST client ships inside Kevin at `src/integrations/foundry/`.
+[Starforge](https://github.com/emidev22/starforge) deploys Foundry and the
+middleware together and installs the Fluxgate module. Enable Fluxgate in the
+Foundry world and apply all Kevin migrations before testing approval. See
+[Foundry deployment and compatibility checks](docs/foundry.md). Foundry setup can be
 retried after approval. The consent questionnaire is not required for this flow.
 
 ## Deployment
