@@ -1,4 +1,4 @@
-# 🤖 Kevin — Spacemarch MMOTTRPG Operations Platform
+# Kevin
 
 [![Python](https://img.shields.io/badge/Python-3.14-3776AB?logo=python&logoColor=white)](https://python.org)
 [![Package Manager](https://img.shields.io/badge/uv-Astral-DE5DE8?logo=astral)](https://github.com/astral-sh/uv)
@@ -9,7 +9,11 @@
 
 **Kevin** is a Discord-native operations bot built to manage **Spacemarch**, a high-concurrency *Starfinder 2e (SF2e)* MMOTTRPG campaign spanning ~30 structured monthly cycles for ~50 players and ~10 GMs.
 
-Kevin currently provides player and character onboarding, cohort and character lookup, retryable Foundry provisioning, and public character ledgers for credits, downtime, and UPBs. The embedded Starfinder 2e compendium has a CLI and async search. Cycle and mission workflows, Timeful scheduling, Foundry stat imports and inventory operations, Discord compendium lookup, and XWiki are planned work.
+Kevin is the campaign orchestration service in the [TIC project hub](https://github.com/emidev22/toremical).
+
+## Status
+
+Kevin currently provides player and character onboarding, cohort and character lookup, retryable Foundry provisioning, and public character ledgers for credits, downtime, and UPBs. The embedded Starfinder 2e compendium has a CLI and async search. Cycle and mission workflows, Cyclotron scheduling, Foundry stat imports and inventory operations, Discord compendium lookup, and Infosphere integration are planned work.
 
 - [Roadmap and domain requirements](ROADMAP.md)
 - [Repository handoff and verification status](AGENTS.md)
@@ -18,11 +22,11 @@ Kevin currently provides player and character onboarding, cohort and character l
 
 ## Architecture
 
-Kevin uses Python 3.14, discord.py, async SQLModel, PostgreSQL, Alembic, uv, and Ruff. Discord cogs in `src/views/discord` call application workflows in `src/application`. Campaign models live in `src/models`, with persistence-oriented helpers in `src/services`.
+Kevin currently uses Python 3.14, discord.py, async SQLModel, PostgreSQL, Alembic, uv, and Ruff. The TIC design specifies Nextcord as the target Discord library. Discord cogs in `src/views/discord` call application workflows in `src/application`. Campaign models live in `src/models`, with persistence-oriented helpers in `src/services`.
 
-Kevin owns campaign membership, organization, resources, and history. Foundry owns character sheets and inventory. Timeful owns availability, and XWiki owns campaign documentation. The embedded Compendium uses Wayfinder snapshots and a dedicated PostgreSQL schema.
+Kevin owns campaign membership, organization, resources, and history. Foundry owns character sheets and inventory. Cyclotron owns availability, and Infosphere owns campaign documentation. The embedded Compendium uses Wayfinder snapshots and a dedicated PostgreSQL schema.
 
-## 🏁 Quickstart
+## Local development
 
 ### Prerequisites
 
@@ -32,7 +36,7 @@ Kevin owns campaign membership, organization, resources, and history. Foundry ow
 ### 1. Clone & Install
 
 ```bash
-git clone https://github.com/your-username/kevin.git
+git clone https://github.com/emidev22/kevin.git
 cd kevin
 uv sync
 ```
@@ -81,9 +85,13 @@ For onboarding, configure `DISCORD_GUILD_ID`, `DISCORD_GM_ROLE_IDS`,
 `FOUNDRY_MIDDLEWARE_URL`, `FOUNDRY_API_KEY`, and `FOUNDRY_ACCESS_URL`.
 Install the Foundry SDK revision that supports caller-supplied IDs into Kevin's
 environment. For sibling development checkouts, use
-`uv pip install -e ../kevin-foundry/python-client`. Enable the middleware and
+`uv pip install -e ../tongs/python-client`. Enable the middleware and
 apply all migrations before testing approval. Foundry setup can be
 retried after approval. The consent questionnaire is not required for this flow.
+
+## Deployment
+
+Use [docker-compose.yml](docker-compose.yml) and [.env.example](.env.example). The Compose file publishes PostgreSQL for local development. Keep database access private when deploying.
 
 Docker Compose shortcuts:
 
@@ -107,7 +115,7 @@ CONFIRM=drop make migrate-clean       # Reset Compose volumes and regenerate/app
 
 ---
 
-## 🧪 Testing & Linting
+## Verification
 
 ```bash
 # Run Ruff linting and import formatting
