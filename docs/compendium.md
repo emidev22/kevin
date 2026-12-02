@@ -4,6 +4,13 @@ The Compendium is an embedded Python package at `src/compendium`. It is not a
 service and does not create or own a database engine. Kevin supplies its
 existing async SQLAlchemy engine or session factory.
 
+## Snapshot provenance
+
+The checked-in snapshots contain third-party Starfinder Second Edition
+reference material acquired through Wayfinder. Records retain source URLs and
+publication metadata where supplied. Review the source terms and any required
+notices before redistributing the snapshots.
+
 ## Data and database architecture
 
 Wayfinder is the source connector. Acquired records are stored as checked,

@@ -145,3 +145,10 @@ Each resource group's `sync` command retries the active character's pending
 forum receipts and refreshes the shared opening balance summary. For a
 transfer, retry each participant's ledger if both publications failed.
 Resource accounting works with Foundry offline.
+
+## License
+
+Kevin's original software is available under the [MIT License](LICENSE).
+Third-party content, including the Starfinder reference snapshots in
+`data/compendium/`, remains subject to its own terms. See the
+[compendium provenance notes](docs/compendium.md#snapshot-provenance).
