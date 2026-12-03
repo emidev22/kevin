@@ -32,7 +32,7 @@ Check the TIC specification before changing campaign behavior. Ask the campaign 
 | Availability | The local Timeful fork owns availability responses and visualization. One shared schedule per Kevin cycle, with mission-specific views filtered by roster. |
 | Rules and wiki | Kevin's embedded Wayfinder compendium owns the local rules reference. XWiki owns campaign documentation and published mission reports. |
 
-Player approval creates the campaign player, then provisions a passwordless Foundry player account and folder. GM accounts are managed separately. Character registration creates a blank named actor in the player's folder and automatically activates the linked Kevin character. The player edits the actor and discusses the statblock directly with the GM. Block new registration while an active character exists. The player can register again once the active character is retired or deceased. Keep the previous character, actor link, receipts, and forum post.
+Player approval creates the campaign player, then provisions a passwordless personal Foundry player account and folder for every player, including GMs. Users with a configured GM role are approved automatically when registering. GMs also have access to a separate GM account. Character registration creates a blank named actor in the player's folder and automatically activates the linked Kevin character. The player edits the actor and discusses the statblock directly with the GM. Block new registration while an active character exists. The player can register again once the active character is retired or deceased. Keep the previous character, actor link, receipts, and forum post.
 
 ## Implemented in the working tree
 

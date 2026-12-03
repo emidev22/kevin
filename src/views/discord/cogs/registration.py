@@ -44,9 +44,21 @@ class RegistrationCog(commands.GroupCog, group_name="register", group_descriptio
                 "Apply from the campaign server with a display name.", ephemeral=True
             )
             return
+        is_gm = onboarding.can_review(interaction.guild_id, roles(interaction.user))
+        if is_gm:
+            await interaction.response.defer(ephemeral=True)
         async with async_session_maker() as session:
-            message = await onboarding.apply(session, interaction.user.id, name)
-        await interaction.response.send_message(message, ephemeral=True)
+            if is_gm:
+                message = await onboarding.apply(session, interaction.user.id, name, auto_approve=True)
+            else:
+                message = await onboarding.apply(session, interaction.user.id, name)
+        if is_gm:
+            if message == "Application approved.":
+                interaction.client.dispatch("campaign_work_added")
+                message += " " + await self.setup_member(interaction, interaction.user, character=False)
+            await interaction.followup.send(message, ephemeral=True)
+        else:
+            await interaction.response.send_message(message, ephemeral=True)
 
     @app_commands.command(name="character", description="Register a character and create its named actor in Foundry.")
     async def character(self, interaction: discord.Interaction, name: app_commands.Range[str, 1, 80]) -> None:

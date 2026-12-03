@@ -70,7 +70,7 @@ uv run python -m src.main
 Basic Discord commands:
 
 * `/cohorts` lists cohorts, levels, and registered player counts.
-* `/register player` privately submits your application for GM review.
+* `/register player` privately submits your application for GM review. Users with a configured GM role are approved automatically.
 * GMs use `/register pending`, `/register approve`, `/register reject`, and `/register retry`.
 * `/register character name:<name>` automatically registers your active character and creates a blank named actor in your personal Foundry folder. Rerun it to resume setup if Foundry was unavailable.
 * Edit the actor in Foundry and discuss statblock review directly with your GM.

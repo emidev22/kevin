@@ -40,7 +40,7 @@ def can_review(guild_id: int | None, role_ids: set[int]) -> bool:
     )
 
 
-async def apply(session: AsyncSession, discord_id: int, name: str) -> str:
+async def apply(session: AsyncSession, discord_id: int, name: str, *, auto_approve: bool = False) -> str:
     """Record a private player application for a member."""
     await lock_member(session, discord_id)
     player = await PlayerService.get_by_discord_id(session, discord_id)
@@ -51,11 +51,22 @@ async def apply(session: AsyncSession, discord_id: int, name: str) -> str:
             col(Registration.is_character).is_(False),
         )
     )
-    if player or pending.first():
+    application = pending.first()
+    if player or (application and not auto_approve):
         return "You already have a player record or pending application."
-    session.add(Registration(discord_id=discord_id, name=name))
+    if application is None:
+        application = Registration(discord_id=discord_id, name=name)
+        session.add(application)
+    if auto_approve:
+        cohort = await CohortService.get_default_cohort(session)
+        if cohort is None:
+            raise RuntimeError("Default Vanguard cohort is missing")
+        session.add(Player(discord_id=discord_id, player_name=application.name, cohort_id=cohort.id, is_gm=True))
+        application.foundry_user_id = token_hex(8)
+        application.foundry_folder_id = token_hex(8)
+        application.state = "approved"
     await session.commit()
-    return "Application submitted for GM review."
+    return "Application approved." if auto_approve else "Application submitted for GM review."
 
 
 class CharacterSetupError(ValueError):
@@ -147,11 +158,31 @@ async def review(
     if cohort is None:
         raise RuntimeError("Default Vanguard cohort is missing")
     session.add(Player(discord_id=discord_id, player_name=application.name, cohort_id=cohort.id, is_gm=is_gm))
-    if not is_gm:
-        application.foundry_user_id, application.foundry_folder_id = token_hex(8), token_hex(8)
+    application.foundry_user_id, application.foundry_folder_id = token_hex(8), token_hex(8)
     application.state = "approved"
     await session.commit()
     return "Application approved."
+
+
+async def queue_missing_player_setups(session: AsyncSession) -> None:
+    """Reserve Foundry IDs for previously approved players missing player setup."""
+    result = await session.exec(
+        select(Registration, Player)
+        .join(Player, col(Registration.discord_id) == col(Player.discord_id))
+        .where(
+            Registration.state == "approved",
+            col(Registration.is_character).is_(False),
+            col(Registration.foundry_user_id).is_(None) | col(Registration.foundry_folder_id).is_(None),
+        )
+        .with_for_update(of=Registration)
+    )
+    for application, player in result.all():
+        application.foundry_user_id = application.foundry_user_id or player.foundry_user_id or token_hex(8)
+        application.foundry_folder_id = application.foundry_folder_id or player.foundry_folder_id or token_hex(8)
+        if not player.foundry_user_id or not player.foundry_folder_id:
+            application.provisioned = False
+            application.provision_last_attempt_at = None
+    await session.commit()
 
 
 async def provision(

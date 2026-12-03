@@ -1,6 +1,7 @@
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
+from uuid import uuid4
 
 import pytest
 from pydantic import SecretStr
@@ -8,6 +9,63 @@ from pydantic import SecretStr
 from src.application import onboarding
 from src.integrations.foundry import APIError, TransportError
 from src.models.registration import Registration
+
+
+@pytest.mark.asyncio
+async def test_approval_reserves_foundry_setup_for_gm(monkeypatch):
+    monkeypatch.setattr(onboarding, "can_review", lambda *args: True)
+    monkeypatch.setattr(onboarding, "lock_member", AsyncMock())
+    monkeypatch.setattr(
+        onboarding.CohortService, "get_default_cohort", AsyncMock(return_value=SimpleNamespace(id=uuid4()))
+    )
+    application = Registration(discord_id=123, name="GM", state="pending")
+    result = MagicMock()
+    result.one_or_none.return_value = application
+    session = MagicMock()
+    session.exec = AsyncMock(return_value=result)
+    session.commit = AsyncMock()
+
+    assert await onboarding.review(session, 123, 456, 1, {2}, is_gm=True) == "Application approved."
+    assert application.foundry_user_id
+    assert application.foundry_folder_id
+    assert application.state == "approved"
+
+
+@pytest.mark.asyncio
+async def test_gm_registration_automatically_approves_pending_application(monkeypatch):
+    monkeypatch.setattr(onboarding, "lock_member", AsyncMock())
+    monkeypatch.setattr(onboarding.PlayerService, "get_by_discord_id", AsyncMock(return_value=None))
+    monkeypatch.setattr(
+        onboarding.CohortService, "get_default_cohort", AsyncMock(return_value=SimpleNamespace(id=uuid4()))
+    )
+    application = Registration(discord_id=123, name="GM", state="pending")
+    result = MagicMock()
+    result.first.return_value = application
+    session = MagicMock()
+    session.exec = AsyncMock(return_value=result)
+    session.commit = AsyncMock()
+
+    assert await onboarding.apply(session, 123, "GM", auto_approve=True) == "Application approved."
+    assert application.state == "approved"
+    assert application.foundry_user_id and application.foundry_folder_id
+    session.commit.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_existing_approved_player_missing_setup_is_queued():
+    application = Registration(discord_id=123, name="GM", state="approved", provisioned=True)
+    player = SimpleNamespace(foundry_user_id=None, foundry_folder_id=None)
+    result = MagicMock()
+    result.all.return_value = [(application, player)]
+    session = MagicMock()
+    session.exec = AsyncMock(return_value=result)
+    session.commit = AsyncMock()
+
+    await onboarding.queue_missing_player_setups(session)
+    assert application.foundry_user_id
+    assert application.foundry_folder_id
+    assert not application.provisioned
+    session.commit.assert_awaited_once()
 
 
 @pytest.mark.asyncio

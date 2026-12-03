@@ -6,6 +6,7 @@ import sys
 import discord
 from discord.ext import commands
 
+from src.application.onboarding import queue_missing_player_setups
 from src.application.seeder import ensure_default_cohort
 from src.config import settings
 from src.database import async_session_maker, check_database_connection
@@ -37,6 +38,7 @@ class KevinBot(commands.Bot):
         # Ensure the default campaign cohort exists.
         async with async_session_maker() as session:
             await ensure_default_cohort(session)
+            await queue_missing_player_setups(session)
 
         for extension in (
             "src.views.discord.cogs.cohorts",
