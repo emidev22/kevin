@@ -54,3 +54,28 @@ async def test_starforge_provisioning_contract():
         with pytest.raises(APIError) as error:
             await client.users.get(user_id)
         assert (error.value.status_code, error.value.code) == (401, "unauthorized")
+
+
+@pytest.mark.asyncio
+async def test_starforge_compendium_image_contract():
+    app_module = pytest.importorskip("kevin_foundry_api.app", exc_type=ModuleNotFoundError)
+    middleware = app_module.create_app()
+    middleware.state.api_key = "test-key"
+    image_path = "icons/example image.webp"
+    image = b"RIFF-test-WEBP"
+
+    def upstream(request):
+        assert request.url.host == "foundry.test"
+        assert request.url.path == f"/{image_path}"
+        return httpx.Response(200, content=image, headers={"content-type": "image/webp"})
+
+    async with (
+        httpx.AsyncClient(base_url="http://foundry.test", transport=httpx.MockTransport(upstream)) as assets,
+        FoundryClient("http://tongs.test", "test-key", transport=httpx.ASGITransport(app=middleware)) as client,
+    ):
+        middleware.state.asset_client = assets
+        assert await client.compendiums.image(image_path) == ("image/webp", image)
+        for path in ("https://example.test/a.webp", "icons/%2e%2e/assets/a.webp", "icons/private.json"):
+            with pytest.raises(APIError) as error:
+                await client.compendiums.image(path)
+            assert (error.value.status_code, error.value.code) == (422, "invalid_image_path")

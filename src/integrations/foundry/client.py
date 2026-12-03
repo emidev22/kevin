@@ -73,15 +73,14 @@ class FoundryClient:
         """Close the underlying HTTP client."""
         await self._http.aclose()
 
-    async def _request(
+    async def _send(
         self,
         method: str,
         path: str,
-        response_type: type[T],
         *,
         body: m.Request | None = None,
         params: dict[str, Any] | None = None,
-    ) -> T:
+    ) -> httpx.Response:
         try:
             response = await self._http.request(
                 method,
@@ -100,6 +99,18 @@ class FoundryClient:
             except ValueError, KeyError, TypeError:
                 code, message = "unexpected_error", "Middleware returned an unexpected error"
             raise APIError(response.status_code, code, message)
+        return response
+
+    async def _request(
+        self,
+        method: str,
+        path: str,
+        response_type: type[T],
+        *,
+        body: m.Request | None = None,
+        params: dict[str, Any] | None = None,
+    ) -> T:
+        response = await self._send(method, path, body=body, params=params)
         try:
             return TypeAdapter(response_type).validate_json(response.content, by_name=True)
         except ValidationError as error:
@@ -298,6 +309,15 @@ class Compendiums:
 
     def __init__(self, client: FoundryClient) -> None:
         self._request = client._request
+        self._send = client._send
+
+    async def image(self, path: str) -> tuple[str, bytes]:
+        """Fetch the MIME type and original bytes of a Foundry image."""
+        response = await self._send("GET", "compendium-image", params={"path": path})
+        media_type = response.headers.get("content-type", "").split(";", 1)[0]
+        if not media_type.startswith("image/") or not response.content:
+            raise ResponseValidationError("Middleware did not return a Foundry image")
+        return media_type, response.content
 
     async def list(self) -> list[m.Pack]:
         """List available records."""

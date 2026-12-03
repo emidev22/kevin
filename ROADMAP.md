@@ -8,7 +8,7 @@ Kevin supports Spacemarch, a persistent Starfinder 2e campaign with rotating mis
 - **Discord** is the primary interface. Use slash commands for quick actions, forms for structured input, buttons or selects for mission signup, and private responses or DMs for sensitive information. Store IDs for persistent announcements and threads so they can be updated in place.
 - **Foundry v14 and Starfinder 2e** own the character sheet, inventory, equipment, and calculated statistics in one world. Starforge deploys Foundry and its REST middleware together and installs Fluxgate. Kevin connects to the middleware through its built-in Python client. Use browserless document operations where supported and an initialized Foundry client for system preparation. Inspect supported operations before extending the integration.
 - **Timeful** owns availability responses and visualization. Use the existing fork's authenticated REST and WebSocket interfaces and stable external IDs. Read `KEVIN_INTEGRATION.md` and inspect the server before building the client.
-- **XWiki** owns campaign documentation. Kevin's embedded Wayfinder compendium provides searchable, read-only SF2e rules and item records independently of Foundry.
+- **Infosphere** owns campaign documentation. Kevin's AoN reference compendium supplies rules and source links. The Foundry-backed Shop Catalog supplies exact item UUIDs and equipment metadata for inventory workflows.
 
 ## 1. Verify onboarding and the ledger
 
@@ -44,13 +44,21 @@ Consent is a planned part of registration. Design configurable questions concern
 
 Use Fluxgate's manual prepared-statistics JSON export to update the active Kevin character's cache. Import attributes, skills and Lore, saves, Perception, AC, and modifier breakdowns. Display basic character identity, class, level, and relevant statistics in Discord. Provide skill checks, saves, Perception checks, and generic rolls. Show the die, modifiers, and total. Use cached base modifiers and explicit situational modifiers. Populate skills from the export and keep Foundry authoritative for system calculations. The initial workflow uses manual export and import.
 
-## 6. Connect compendium, inventory, and rewards
+## 6. Connect the Shop Catalog, inventory, and rewards
 
-Expose Discord search for rules and items with readable mechanical details and links to original rules sources when available. Reuse the same compendium record in purchases, reward grants, and loot. Map it to Foundry by stable identifiers.
+The [Shop Catalog](docs/foundry.md#shop-catalog) already imports physical items
+from Foundry, including descriptions and images. Use `src.application.shop_catalog`
+for equipment search and exact UUID lookup. Use the [AoN reference
+compendium](docs/compendium.md) for Discord rules lookup and optional source
+links, including when multiple Foundry variants share one reference page.
+
+Build Discord purchase selection on the Shop Catalog. Evaluate credit price,
+availability, and campaign exceptions before charging the ledger. Use the
+same Foundry UUID for reward grants, loot claims, and inventory delivery.
 
 Let players and authorized GMs inspect inventory and request supported add or remove operations for the active actor. Track requested and completed operations separately using stable operation IDs. Reconcile associated resource transactions so a failed Foundry operation cannot silently consume payment. Defer equipment and investment workflows until needed and supported.
 
-Use actual mission attendees as the initial eligible recipients for rewards and loot. Let GMs record items and resources obtained, then use the shared ledger and inventory workflows to settle confirmed distributions. Preserve the Pathfinder loot partitioner as a possible reference. Starfinder distribution and compensation rules remain open.
+Use actual mission attendees as the initial eligible recipients for rewards and loot. Approval of the party report releases the base allowance. Settle GM-approved loot separately using the TIC compensation formula, with rounding still open.
 
 ## 7. Integrate XWiki
 
@@ -63,7 +71,7 @@ Inspect the deployment and API before writing the client. Let players search cam
 - Scheduling recommendation scoring and notification or reminder policy.
 - Salary calculation and distribution.
 - UPB acquisition, transfer-specific rules, crafting, and conversion. Player-to-player UPB transfers are allowed.
-- Starfinder loot division and compensation.
+- Loot compensation rounding and equipment price conversion.
 - Mission report template and XWiki publication workflow.
 
 Implement the surrounding workflows with replaceable policy decisions. Ask about a specific undecided rule when it materially blocks work.

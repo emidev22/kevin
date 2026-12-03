@@ -13,12 +13,13 @@ Kevin is the campaign orchestration service in the [TIC project hub](https://git
 
 ## Status
 
-Kevin currently provides player and character onboarding, cohort and character lookup, retryable Foundry provisioning, and public character ledgers for credits, downtime, and UPBs. The embedded Starfinder 2e compendium has a CLI and async search. Cycle and mission workflows, Cyclotron scheduling, Foundry stat imports and inventory operations, Discord compendium lookup, and Infosphere integration are planned work.
+Kevin currently provides player and character onboarding, cohort and character lookup, retryable Foundry provisioning, and public character ledgers for credits, downtime, and UPBs. The AoN reference compendium has a CLI and async search. The Foundry-backed Shop Catalog can import and look up equipment, descriptions, and images. Cycle and mission workflows, Cyclotron scheduling, Foundry stat imports and inventory operations, Discord compendium lookup, and Infosphere integration are planned work.
 
 - [Roadmap and domain requirements](ROADMAP.md)
 - [Repository handoff and verification status](AGENTS.md)
 - [Implemented database models](docs/MODEL.md)
-- [Compendium guide](docs/compendium.md)
+- [AoN reference compendium](docs/compendium.md)
+- [Foundry-backed Shop Catalog](docs/foundry.md#shop-catalog)
 
 ## Architecture
 

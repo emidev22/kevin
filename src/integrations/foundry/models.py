@@ -146,6 +146,7 @@ class Item(BaseModel):
     level: int | None = None
     price: dict | None = None
     img: str | None = None
+    description: str | None = None
 
 
 class Pack(BaseModel):

@@ -65,7 +65,7 @@ uv run --with ../starforge/middleware pytest -q tests/test_starforge_contract.py
 ```
 
 For a different layout, set `STARFORGE_ROOT` to the Starforge checkout and pass the
-same checkout's `middleware/` path to `--with`. Expect four passing tests.
+same checkout's `middleware/` path to `--with`.
 The contract check runs Kevin's client against the real FastAPI routes with
 fake Foundry document storage. The export checks use Starforge's published schema
 and example. Run these checks when either side changes the REST payloads or
@@ -76,3 +76,48 @@ After deploying, check the middleware's `/api/v1/health` endpoint, then call
 and the expected Foundry, world, and system versions. Verify provisioning
 from Kevin in a development guild and disposable Foundry world before relying
 on it in the campaign.
+
+## Shop Catalog
+
+The **Shop Catalog** is Kevin's Foundry-backed equipment index for future buy
+commands. Use it for exact inventory items and use the [AoN reference
+compendium](compendium.md) for rules lookup. The `foundry_compendium_items`
+table stores physical items from Foundry. Each row keeps
+the Foundry UUID, pack ID, name, type, level, raw price, description HTML,
+image path, and last successful sync time. The separate
+`foundry_compendium_images` table stores the original image bytes and MIME
+type once per Foundry path. Foundry remains the authoritative item source.
+
+After applying Alembic migrations, run these commands from Kevin's
+configured environment. On the combined stack, prefix them with
+`docker compose exec bot` from the hub checkout.
+
+```sh
+uv run python -m src.shop_cli sync
+uv run python -m src.shop_cli search medpatch --limit 5
+uv run python -m src.shop_cli show ITEM_UUID
+```
+
+Sync defaults to `sf2e.equipment`. Repeat `--pack PACK_ID` to refresh
+selected packs in one transaction. A failed refresh preserves the previous
+catalog. When an item disappears from a refreshed pack, it is delisted
+and retained by UUID. Search reads PostgreSQL and works while Foundry
+is offline. A missing source image is reported during sync. If its file was
+cached earlier, the previous copy remains available.
+
+To extract a cached image, use the item UUID and an output path with the
+appropriate extension:
+
+```sh
+uv run python -m src.shop_cli image ITEM_UUID item.webp
+```
+
+In Python, use `src.application.shop_catalog.search_items(session, name)` to
+browse, `get_item(session, item_uuid)` to select the exact Foundry variant,
+and `get_image(session, item_uuid)` to read its cached image. Only
+`sync_packs(session, client, pack_ids)` contacts Foundry.
+
+A listed item is present in a synced source pack. Purchase eligibility,
+stock, and price calculation are separate decisions. This prototype
+preserves Foundry's price object without converting denomination fields
+or package quantities to a per-item credit price.

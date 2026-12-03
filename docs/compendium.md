@@ -1,8 +1,12 @@
-# Starfinder 2e Compendium
+# Archives of Nethys reference compendium
 
-The Compendium is an embedded Python package at `src/compendium`. It is not a
+The AoN reference compendium is an embedded Python package at `src/compendium`. It is not a
 service and does not create or own a database engine. Kevin supplies its
 existing async SQLAlchemy engine or session factory.
+
+Use `compendium.Compendium` in Python or `python -m src.compendium_cli inspect
+search` for rules lookup and source links. For equipment selection and Foundry
+item UUIDs, use the [Shop Catalog](foundry.md#shop-catalog).
 
 ## Snapshot provenance
 
