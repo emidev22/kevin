@@ -1,11 +1,12 @@
 """Character database model."""
 
 import random
+from datetime import datetime
 from enum import StrEnum
 from typing import TYPE_CHECKING
 from uuid import UUID
 
-from sqlalchemy import BigInteger, CheckConstraint, text
+from sqlalchemy import BigInteger, CheckConstraint, DateTime, text
 from sqlalchemy.orm import Mapped
 from sqlmodel import AutoString, Field, Index, Relationship
 
@@ -62,7 +63,11 @@ class Character(BaseTable, table=True):
     class_name: CharacterClass | None = Field(default=None, sa_type=AutoString)
     species: str | None = None
     foundry_actor_id: str | None = Field(default=None, unique=True)
+    foundry_folder_move_pending: bool = False
+    foundry_folder_move_attempt_at: datetime | None = Field(default=None, sa_type=DateTime(timezone=True))
+    foundry_folder_move_error: str | None = None
     ledger_thread_id: int | None = Field(default=None, sa_type=BigInteger, unique=True)
+    ledger_last_attempt_at: datetime | None = Field(default=None, sa_type=DateTime(timezone=True))
     credits: int = Field(default=0, nullable=False)
     downtime: int = Field(default=0, nullable=False)
     upbs: int = Field(default=0, nullable=False)

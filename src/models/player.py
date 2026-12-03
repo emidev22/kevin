@@ -21,6 +21,7 @@ class Player(BaseTable, table=True):
     is_gm: bool = Field(default=False, nullable=False)
     foundry_user_id: str | None = Field(default=None, unique=True)
     foundry_folder_id: str | None = Field(default=None, unique=True)
+    foundry_retired_folder_id: str | None = Field(default=None, unique=True)
 
     # Assigned player tier/cohort (defaults newly created characters to this cohort)
     cohort_id: UUID = Field(foreign_key="cohorts.id", index=True, nullable=False)

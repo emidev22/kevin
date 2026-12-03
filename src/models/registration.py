@@ -1,8 +1,9 @@
 """Persistent registration applications and Foundry setup identifiers."""
 
+from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import BigInteger
+from sqlalchemy import BigInteger, DateTime, Text
 from sqlmodel import Field
 
 from src.models.base import BaseTable
@@ -22,3 +23,6 @@ class Registration(BaseTable, table=True):
     foundry_folder_id: str | None = None
     foundry_actor_id: str | None = None
     provisioned: bool = False
+    provision_attempts: int = 0
+    provision_last_attempt_at: datetime | None = Field(default=None, sa_type=DateTime(timezone=True))
+    provision_error: str | None = Field(default=None, sa_type=Text)

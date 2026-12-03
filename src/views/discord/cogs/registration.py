@@ -1,11 +1,13 @@
 """Private player applications and GM review commands."""
 
+from uuid import UUID
+
 import discord
 from discord import app_commands
 from discord.ext import commands
-from sqlmodel import select
+from sqlmodel import col, select
 
-from src.application import onboarding
+from src.application import character_lifecycle, onboarding
 from src.config import settings
 from src.database import async_session_maker
 from src.models.registration import Registration
@@ -16,6 +18,18 @@ from src.views.discord.character_ledgers import ensure_character_ledger
 def roles(member: discord.Member | discord.User) -> set[int]:
     """Return the member's configured Discord role identifiers."""
     return {role.id for role in member.roles} if isinstance(member, discord.Member) else set()
+
+
+async def notify_foundry_ready(member: discord.Member) -> bool:
+    """Send the existing Foundry access message privately."""
+    try:
+        await member.send(
+            f"Your Foundry setup is ready: {settings.FOUNDRY_ACCESS_URL}\n\n"
+            "A campaign consent form is being prepared. We will share it when it is ready."
+        )
+    except discord.HTTPException:
+        return False
+    return True
 
 
 class RegistrationCog(commands.GroupCog, group_name="register", group_description="Campaign registration"):
@@ -34,27 +48,76 @@ class RegistrationCog(commands.GroupCog, group_name="register", group_descriptio
             message = await onboarding.apply(session, interaction.user.id, name)
         await interaction.response.send_message(message, ephemeral=True)
 
-    @app_commands.command(name="character", description="Apply to register a new campaign character.")
+    @app_commands.command(name="character", description="Register a character and create its named actor in Foundry.")
     async def character(self, interaction: discord.Interaction, name: app_commands.Range[str, 1, 80]) -> None:
-        """Submit a separate character application."""
+        """Register the caller's character and link its Foundry actor."""
         name = name.strip()
         if not interaction.guild_id or interaction.guild_id != settings.DISCORD_GUILD_ID or not name:
             await interaction.response.send_message("Apply from the campaign server with a name.", ephemeral=True)
             return
-        async with async_session_maker() as session:
-            message = await onboarding.apply(session, interaction.user.id, name, character=True)
-        await interaction.response.send_message(message, ephemeral=True)
+        await interaction.response.defer(ephemeral=True)
+        try:
+            async with async_session_maker() as session:
+                character = await onboarding.register_character(session, interaction.user.id, name)
+        except onboarding.CharacterSetupError as exc:
+            message = str(exc)
+        except Exception as exc:
+            log.warning("Character setup failed for Discord member {} ({})", interaction.user.id, type(exc).__name__)
+            message = "Character setup could not finish. Rerun /register character to retry."
+        else:
+            name = discord.utils.escape_markdown(character.name)
+            message = f"{name} is registered. Open Foundry to edit your sheet. {settings.FOUNDRY_ACCESS_URL}"
+            if isinstance(interaction.user, discord.Member):
+                message += await self.setup_ledger(interaction.user)
+        await interaction.followup.send(message, ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
 
     @app_commands.command(name="retire", description="Retire a member's active character or mark it deceased.")
     async def retire(self, interaction: discord.Interaction, member: discord.Member, deceased: bool = False) -> None:
         """Close a character without removing its history."""
+        await interaction.response.defer(ephemeral=True)
         async with async_session_maker() as session:
-            message = await onboarding.retire(
+            message, move_queued = await character_lifecycle.retire(
                 session, member.id, interaction.guild_id, roles(interaction.user), deceased=deceased
             )
-        await interaction.response.send_message(message, ephemeral=True)
+        if move_queued:
+            interaction.client.dispatch("campaign_work_added")
+        await interaction.followup.send(message, ephemeral=True)
 
-    @app_commands.command(name="pending", description="List pending player applications.")
+    async def revive_choices(self, interaction: discord.Interaction, current: str) -> list[app_commands.Choice[str]]:
+        """Suggest closed characters for the selected player."""
+        member_id = getattr(interaction.namespace.member, "id", None)
+        if member_id is None or not onboarding.can_review(interaction.guild_id, roles(interaction.user)):
+            return []
+        async with async_session_maker() as session:
+            characters = await character_lifecycle.revivable_characters(session, member_id, current.strip())
+        return [
+            app_commands.Choice(
+                name=f"{entry.name[:70]} · {entry.status} · {entry.id.hex[:8]}",
+                value=str(entry.id),
+            )
+            for entry in characters
+        ]
+
+    @app_commands.command(name="revive", description="Restore a retired or deceased character to active play.")
+    @app_commands.describe(member="Character owner", character="Select a retired or deceased character by name")
+    @app_commands.autocomplete(character=revive_choices)
+    async def revive(self, interaction: discord.Interaction, member: discord.Member, character: str) -> None:
+        """Restore an existing character after a GM decision."""
+        try:
+            character_id = UUID(character)
+        except ValueError:
+            await interaction.response.send_message("Select a character from the suggestions.", ephemeral=True)
+            return
+        await interaction.response.defer(ephemeral=True)
+        async with async_session_maker() as session:
+            message, move_queued = await character_lifecycle.revive(
+                session, member.id, character_id, interaction.guild_id, roles(interaction.user)
+            )
+        if move_queued:
+            interaction.client.dispatch("campaign_work_added")
+        await interaction.followup.send(message, ephemeral=True)
+
+    @app_commands.command(name="pending", description="List player applications awaiting GM review.")
     async def pending(self, interaction: discord.Interaction) -> None:
         """Show the oldest applications to campaign GMs."""
         if not onboarding.can_review(interaction.guild_id, roles(interaction.user)):
@@ -65,23 +128,20 @@ class RegistrationCog(commands.GroupCog, group_name="register", group_descriptio
                 await session.exec(
                     select(Registration)
                     .where(Registration.state == "pending")
+                    .where(col(Registration.is_character).is_(False))
                     .order_by(Registration.created_at)
                     .limit(15)
                 )
             ).all()
         message = "\n".join(
-            f"{discord.utils.escape_markdown(record.name)} · <@{record.discord_id}> · "
-            f"{'character' if record.is_character else 'player'}"
-            for record in records
+            f"{discord.utils.escape_markdown(record.name)} · <@{record.discord_id}>" for record in records
         )
         await interaction.response.send_message(
             message or "No pending applications.", ephemeral=True, allowed_mentions=discord.AllowedMentions.none()
         )
 
-    @app_commands.command(
-        name="approve", description="Approve a player or character application and start Foundry setup."
-    )
-    async def approve(self, interaction: discord.Interaction, member: discord.Member, character: bool = False) -> None:
+    @app_commands.command(name="approve", description="Approve a player application.")
+    async def approve(self, interaction: discord.Interaction, member: discord.Member) -> None:
         """Commit approval before contacting Foundry."""
         await interaction.response.defer(ephemeral=True)
         async with async_session_maker() as session:
@@ -92,19 +152,18 @@ class RegistrationCog(commands.GroupCog, group_name="register", group_descriptio
                 interaction.guild_id,
                 roles(interaction.user),
                 is_gm=onboarding.can_review(interaction.guild_id, roles(member)),
-                character=character,
             )
         if message == "Application approved.":
-            message += " " + await self.setup_member(interaction, member, character=character)
+            interaction.client.dispatch("campaign_work_added")
+            message += " " + await self.setup_member(interaction, member, character=False)
         await interaction.followup.send(message, ephemeral=True)
 
-    @app_commands.command(name="reject", description="Reject a player or character application privately.")
+    @app_commands.command(name="reject", description="Reject a player application privately.")
     async def reject(
         self,
         interaction: discord.Interaction,
         member: discord.Member,
         reason: app_commands.Range[str, 1, 500],
-        character: bool = False,
     ) -> None:
         """Record a rejection and send the applicant its reason."""
         if not reason.strip():
@@ -119,7 +178,6 @@ class RegistrationCog(commands.GroupCog, group_name="register", group_descriptio
                 roles(interaction.user),
                 is_gm=False,
                 reason=reason.strip(),
-                character=character,
             )
         if message == "Application rejected.":
             try:
@@ -133,24 +191,16 @@ class RegistrationCog(commands.GroupCog, group_name="register", group_descriptio
         """Reconcile the same documents and resend the Foundry link if requested."""
         await interaction.response.defer(ephemeral=True)
         await interaction.followup.send(
-            await self.setup_member(interaction, member, character=character), ephemeral=True
+            await self.setup_member(interaction, member, character=character, resend_link=True), ephemeral=True
         )
 
-    async def setup_member(self, interaction: discord.Interaction, member: discord.Member, *, character: bool) -> str:
+    async def setup_member(
+        self, interaction: discord.Interaction, member: discord.Member, *, character: bool, resend_link: bool = False
+    ) -> str:
         """Report provisioning and notification separately from approval."""
         if not onboarding.can_review(interaction.guild_id, roles(interaction.user)):
             return "GM access required."
-        ledger_message = ""
-        if character:
-            try:
-                thread = await ensure_character_ledger(member)
-                if thread is not None:
-                    ledger_message = f" Ledger: {thread.jump_url}"
-                elif settings.DISCORD_LEDGER_FORUM_ID is None:
-                    ledger_message = " Ledger forum is unconfigured."
-            except (discord.HTTPException, ValueError) as exc:
-                log.warning("Ledger setup failed for Discord member {} ({})", member.id, type(exc).__name__)
-                ledger_message = " Ledger setup is pending. Use /register retry."
+        ledger_message = await self.setup_ledger(member) if character else ""
         try:
             async with async_session_maker() as session:
                 message = await onboarding.provision(
@@ -159,12 +209,24 @@ class RegistrationCog(commands.GroupCog, group_name="register", group_descriptio
         except Exception as exc:
             log.warning("Foundry setup failed for Discord member {} ({})", member.id, type(exc).__name__)
             return "Foundry setup is pending. Use /register retry." + ledger_message
-        if message == "Foundry setup is complete.":
-            try:
-                await member.send(f"Your Foundry setup is ready: {settings.FOUNDRY_ACCESS_URL}")
-            except discord.HTTPException:
-                message += " The player could not receive a DM."
+        if (message == onboarding.PROVISIONED or (resend_link and message == onboarding.ALREADY_PROVISIONED)) and (
+            not await notify_foundry_ready(member)
+        ):
+            message += " The player could not receive a DM."
         return message + ledger_message
+
+    async def setup_ledger(self, member: discord.Member) -> str:
+        """Create or recover the active character's ledger post."""
+        try:
+            thread = await ensure_character_ledger(member)
+            if thread is not None:
+                return f" Ledger: {thread.jump_url}"
+            if settings.DISCORD_LEDGER_FORUM_ID is None:
+                return " Ledger forum is unconfigured."
+        except (discord.HTTPException, ValueError) as exc:
+            log.warning("Ledger setup failed for Discord member {} ({})", member.id, type(exc).__name__)
+            return " Ledger setup is pending. Ask a GM to use /register retry with character enabled."
+        return ""
 
 
 async def setup(bot: commands.Bot) -> None:

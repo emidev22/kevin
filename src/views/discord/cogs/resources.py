@@ -34,7 +34,7 @@ def resource_group(name: str, resource: ResourceType) -> app_commands.Group:
             thread = await publish_character_ledger(member, bot.id)
         except (discord.HTTPException, ledger.LedgerError, ValueError) as exc:
             log.warning("Ledger publication failed for Discord member {} ({})", member.id, type(exc).__name__)
-            return "Forum publication is pending. Use the resource group's /sync command."
+            return "Forum publication is pending. The Global Update Clock will retry it, or you can use /sync."
         return thread.jump_url if thread else "Ledger forum publication is unavailable."
 
     async def change(
@@ -66,6 +66,7 @@ def resource_group(name: str, resource: ResourceType) -> app_commands.Group:
             await interaction.followup.send(str(exc), ephemeral=True)
             return
 
+        interaction.client.dispatch("campaign_work_added")
         results = [
             await publish(interaction, member) for member in (owner, recipient) if isinstance(member, discord.Member)
         ]

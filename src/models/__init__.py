@@ -6,6 +6,7 @@ from src.models.character import Character, CharacterClass, CharacterStatus
 from src.models.cohort import Cohort, CohortMilestone
 from src.models.cycle import Cycle, CycleStatus
 from src.models.foundry_compendium import FoundryCompendiumImage, FoundryCompendiumItem
+from src.models.inventory_delivery import InventoryDelivery
 from src.models.player import Player
 from src.models.registration import Registration
 from src.models.skills import CharacterSkill, ProficiencyRank, SkillType
@@ -24,6 +25,7 @@ __all__ = [
     "CycleStatus",
     "FoundryCompendiumImage",
     "FoundryCompendiumItem",
+    "InventoryDelivery",
     "LedgerTransaction",
     "Player",
     "ProficiencyRank",

@@ -19,6 +19,8 @@ async def test_command_extensions_register_cogs_and_groups() -> None:
             "src.views.discord.cogs.cohorts",
             "src.views.discord.cogs.registration",
             "src.views.discord.cogs.resources",
+            "src.views.discord.cogs.inventory",
+            "src.views.discord.cogs.update_clock",
             "src.views.discord.cogs.health",
             "src.views.discord.cogs.info",
             "src.views.discord.cogs.status",
@@ -26,10 +28,21 @@ async def test_command_extensions_register_cogs_and_groups() -> None:
             await bot.load_extension(extension)
 
         command_names = {command.name for command in bot.tree.get_commands()}
+        assert bot.get_cog("GlobalUpdateClockCog") is not None
         registration_group = bot.tree.get_command("register")
         info_group = bot.tree.get_command("info")
 
         assert {"cohorts", "hello", "register", "info", "status"} <= command_names
+        inventory_group = bot.tree.get_command("inventory")
+        assert isinstance(inventory_group, app_commands.Group)
+        assert {command.name for command in inventory_group.commands} == {"grant", "remove", "deliveries"}
+        for name in ("grant", "remove"):
+            command = inventory_group.get_command(name)
+            assert isinstance(command, app_commands.Command)
+            options = {parameter.display_name: parameter for parameter in command.parameters}
+            assert options["item"].autocomplete is not None
+            assert not options["player"].required
+            assert not options["comment"].required
         for name in ("credits", "dt", "upb"):
             group = bot.tree.get_command(name)
             assert isinstance(group, app_commands.Group)
@@ -52,6 +65,7 @@ async def test_command_extensions_register_cogs_and_groups() -> None:
             "reject",
             "retry",
             "retire",
+            "revive",
         }
         assert isinstance(info_group, app_commands.Group)
         assert {command.name for command in info_group.commands} == {"player", "character", "cohort"}
