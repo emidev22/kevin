@@ -126,6 +126,7 @@ class Operation(BaseModel):
     type: Literal["add_item", "remove_item"]
     item_uuid: str | None = Field(default=None, validation_alias="itemUuid")
     item_id: Id | None = Field(default=None, validation_alias="itemId")
+    item_name: str | None = Field(default=None, validation_alias="itemName")
     quantity: Quantity
     note: str | None = None
     sequence: int

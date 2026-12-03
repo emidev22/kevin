@@ -3,6 +3,7 @@
 import asyncio
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from hashlib import md5
 from itertools import batched
 from typing import TYPE_CHECKING
 
@@ -142,10 +143,16 @@ async def sync_packs(
 
 async def search_items(session: AsyncSession, name: str = "", *, limit: int = 20) -> list[FoundryCompendiumItem]:
     """Find listed equipment by case-insensitive name without contacting Foundry."""
+    item_name = col(FoundryCompendiumItem.name)
     statement = (
         select(FoundryCompendiumItem)
-        .where(col(FoundryCompendiumItem.listed), col(FoundryCompendiumItem.name).icontains(name, autoescape=True))
-        .order_by(func.lower(FoundryCompendiumItem.name), FoundryCompendiumItem.uuid)
+        .where(col(FoundryCompendiumItem.listed), item_name.icontains(name, autoescape=True))
+        .order_by(
+            (func.lower(item_name) == func.lower(name)).desc(),
+            item_name.istartswith(name, autoescape=True).desc(),
+            func.lower(item_name),
+            FoundryCompendiumItem.uuid,
+        )
         .limit(limit)
     )
     return list((await session.exec(statement)).all())
@@ -157,6 +164,27 @@ async def get_item(session: AsyncSession, item_uuid: str) -> FoundryCompendiumIt
         col(FoundryCompendiumItem.listed), FoundryCompendiumItem.uuid == item_uuid
     )
     return (await session.exec(statement)).one_or_none()
+
+
+def item_choice_value(item: FoundryCompendiumItem) -> str:
+    """Keep even long Foundry UUIDs selectable within Discord's choice limit."""
+    if len(item.uuid) <= 100:
+        return item.uuid
+    return "catalog:" + md5(item.uuid.encode(), usedforsecurity=False).hexdigest()
+
+
+async def get_selected_item(session: AsyncSession, value: str) -> FoundryCompendiumItem | None:
+    """Resolve a catalog choice or a raw Foundry UUID to the listed item."""
+    if not value.startswith("catalog:"):
+        return await get_item(session, value)
+    matches = (
+        await session.exec(
+            select(FoundryCompendiumItem)
+            .where(col(FoundryCompendiumItem.listed), func.md5(FoundryCompendiumItem.uuid) == value[8:])
+            .limit(2)
+        )
+    ).all()
+    return matches[0] if len(matches) == 1 else None
 
 
 async def get_image(session: AsyncSession, item_uuid: str) -> FoundryCompendiumImage | None:
