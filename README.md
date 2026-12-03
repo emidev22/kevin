@@ -13,7 +13,7 @@ Kevin is the campaign orchestration service in the [TIC project hub](https://git
 
 ## Status
 
-Kevin currently provides player and character onboarding, cohort and character lookup, retryable Foundry provisioning, and public character ledgers for credits, downtime, and UPBs. The AoN reference compendium has a CLI and async search. The Foundry-backed Shop Catalog can import and look up equipment, descriptions, and images. Cycle and mission workflows, Cyclotron scheduling, Foundry stat imports and inventory operations, Discord compendium lookup, and Infosphere integration are planned work.
+Kevin currently provides player and character onboarding, cohort and character lookup, retryable Foundry provisioning, and public character ledgers for credits, downtime, and UPBs. Players can queue and track Foundry grants and removals from Discord. The AoN reference compendium supports async search. The Foundry-backed Shop Catalog can import and look up equipment, descriptions, and images. Cycle and mission workflows, Cyclotron scheduling, Foundry stat imports, equipment purchases and sales, Discord compendium lookup, and Infosphere integration are planned work.
 
 - [Roadmap and domain requirements](ROADMAP.md)
 - [Repository handoff and verification status](AGENTS.md)
@@ -23,7 +23,7 @@ Kevin currently provides player and character onboarding, cohort and character l
 
 ## Architecture
 
-Kevin currently uses Python 3.14, discord.py, async SQLModel, PostgreSQL, Alembic, uv, and Ruff. The TIC design specifies Nextcord as the target Discord library. Discord cogs in `src/views/discord` call application workflows in `src/application`. Campaign models live in `src/models`, with persistence-oriented helpers in `src/services`.
+Kevin uses Python 3.14, discord.py, async SQLModel, PostgreSQL, Alembic, uv, and Ruff. Discord cogs in `src/views/discord` call application workflows in `src/application`. Campaign models live in `src/models`, with persistence-oriented helpers in `src/services`.
 
 Kevin owns campaign membership, organization, resources, and history. Foundry owns character sheets and inventory. Cyclotron owns availability, and Infosphere owns campaign documentation. The embedded Compendium uses Wayfinder snapshots and a dedicated PostgreSQL schema.
 
@@ -72,15 +72,25 @@ Basic Discord commands:
 * `/cohorts` lists cohorts, levels, and registered player counts.
 * `/register player` privately submits your application for GM review.
 * GMs use `/register pending`, `/register approve`, `/register reject`, and `/register retry`.
-* `/register character` submits a separate application once the player has no active character.
-* GMs select `character: True` on `/register approve`, `/register reject`, or `/register retry` for character applications.
-* `/register retire` closes the current character, with `deceased: True` to record a death.
-* Player approval provisions the Foundry account and folder. Character approval creates the Kevin character and provisions its actor in that folder when available.
+* `/register character name:<name>` automatically registers your active character and creates a blank named actor in your personal Foundry folder. Rerun it to resume setup if Foundry was unavailable.
+* Edit the actor in Foundry and discuss statblock review directly with your GM.
+* `/register retire` closes the current character, with `deceased: True` to record a death. Both move the existing actor to a `Retired` subfolder in the player's Foundry folder. The GUC retries a queued move if Foundry is unavailable.
+* GMs use `/register revive member:<player> character:<character>` for either a retired or a deceased character. Choose the player first to see their eligible characters. Revival requires an empty active character slot and keeps the existing actor and ledger.
+* Player approval provisions the Foundry account and folder. Character registration links the Foundry actor and sets up the ledger. GMs can use `/register retry character:True` to repair setup for active characters.
 
 * `/info player` shows a registered player's registration date, GM status, active character, and cohort. Defaults to you.
 * `/info character` shows a player's active character details. Defaults to you.
 * `/info cohort` shows your cohort, or a named cohort with autocomplete suggestions.
 * `/status` is a shortcut for your `/info character` details.
+* Use `/inventory grant` and start typing an item name to choose a Shop Catalog entry. Use `/inventory remove` to choose by name from the target character's live Foundry inventory. Both commands default to your active character and accept an optional `comment` shown in Foundry operation history. Anyone in the campaign server can select another player. These commands leave character balances alone.
+* `/inventory deliveries` shows recent requests. Kevin retries Starforge handoff and refreshes delivery status. Fluxgate applies the queue automatically when the owner or a GM logs in, reconnects, or receives a new queued operation in an already-open Foundry browser. The Inventory tab has an Execute fallback and History.
+* Each grant or removal posts a queued receipt in the target character's Discord ledger. Kevin edits the same receipt after Starforge reports that the operation applied or failed.
+
+The **Global Update Clock (GUC)** checks saved pending work every 90 seconds
+and pauses when the queue is empty. It retries unfinished player provisioning,
+character folder moves, tracked inventory delivery, and missing Discord ledger receipts. It resumes
+when Kevin saves new work or finds outstanding work on startup. GMs can still
+retry Foundry setup immediately.
 
 For onboarding, configure `DISCORD_GUILD_ID`, `DISCORD_GM_ROLE_IDS`,
 `FOUNDRY_MIDDLEWARE_URL`, `FOUNDRY_API_KEY`, and `FOUNDRY_ACCESS_URL`.
@@ -132,8 +142,8 @@ make test
 
 Set `DISCORD_LEDGER_FORUM_ID` to the public ledger forum in the campaign
 guild. Give Kevin permission to view the forum, create posts, read message
-history, send messages in threads, and manage threads. Character approval opens
-one post and adds the owner as a thread member, even when Foundry is offline.
+history, send messages in threads, and manage threads. Character registration opens
+one post and adds the owner as a thread member. An active character's ledger works while Foundry is offline.
 A GM can rerun setup with `/register retry character:True`. Forum visibility
 controls who can read ledger posts.
 
@@ -144,7 +154,7 @@ Use `/credits`, `/dt`, and `/upb` with `balance`, `history`, `gain`, or
 `player` target. All changes accept an optional public comment.
 
 Each resource group's `sync` command retries the active character's pending
-forum receipts and refreshes the shared opening balance summary. For a
+forum receipts across all three resources and refreshes the shared opening balance summary. For a
 transfer, retry each participant's ledger if both publications failed.
 Resource accounting works with Foundry offline.
 

@@ -10,18 +10,20 @@ Kevin supports Spacemarch, a persistent Starfinder 2e campaign with rotating mis
 - **Timeful** owns availability responses and visualization. Use the existing fork's authenticated REST and WebSocket interfaces and stable external IDs. Read `KEVIN_INTEGRATION.md` and inspect the server before building the client.
 - **Infosphere** owns campaign documentation. Kevin's AoN reference compendium supplies rules and source links. The Foundry-backed Shop Catalog supplies exact item UUIDs and equipment metadata for inventory workflows.
 
-## 1. Verify onboarding and the ledger
+## 1. Resolve alignment gaps and verify existing workflows
 
-Apply the migration chain to disposable PostgreSQL and sync commands in a development guild. Verify separate player and character approvals, an unavailable Foundry service followed by retry, ledger forum creation and thread membership, retirement or death, and a subsequent character. Check the three resource groups, permissions, both sides of transfers, receipt recovery, interaction retries, and concurrent transfers.
+The cross-project [TDD alignment map](../toremical/ALIGNMENT.md) records observed implementation differences, missing capabilities, decisions, and verification. Address cohort authorization and progression gaps before relying on cohort management. Confirm the treatment of historical characters and Vanguard merges with the campaign owner.
 
-Player approval activates membership and provisions a passwordless Foundry player account and personal folder. External Discord authentication protects Foundry access. Kevin provisions a blank actor after separate GM approval of a character application. Players finish their sheets in Foundry. Keep one active Kevin character per player and preserve retired or deceased characters, actor links, and ledgers. GM Foundry accounts are managed separately.
+Apply the migration chain to disposable PostgreSQL and sync commands in a development guild. Verify player approval, automatic character registration, an unavailable Foundry service followed by retry, ledger forum creation and thread membership, retirement or death, and a subsequent character. Check the three resource groups, permissions, both sides of transfers, receipt recovery, interaction retries, and concurrent transfers.
 
-Credits, downtime, and UPBs share one append-only ledger. Players can inspect, gain, and spend their own resources. Authorized GMs can target other players. Credits and UPBs can transfer atomically between active characters. Downtime spending accepts an arbitrary affordable amount and an optional comment. Keep the flow direct, without an activity catalogue or approval step. Record administrative corrections as new transactions. Keep UPBs solely in Kevin. Record mission associations on reward transactions when the mission model exists.
+Player approval activates membership and provisions a passwordless Foundry player account and personal folder. External Discord authentication protects Foundry access. Character registration provisions a blank named actor in the player's folder and activates the linked Kevin character. The player edits the actor in Foundry and discusses the statblock directly with the GM. Keep one active Kevin character per player and preserve retired or deceased characters, actor links, and ledgers. GM Foundry accounts are managed separately.
+
+Credits, downtime, and UPBs share one append-only ledger. Players can inspect, gain, and spend their own resources. Authorized GMs can adjust another player's resources using the same gain and spend commands with an optional comment. Credits and UPBs can transfer atomically between active characters. Keep direct downtime spending alongside the planned built-in and GM-defined activities. Keep UPBs solely in Kevin. Record mission associations on reward transactions when the mission model exists.
 
 ## 2. Build cycles, mission publication, and participation
 
 - A GM opens a cycle with an inclusive date range. Announce it in Discord and collect participation intent so GMs can inspect demand by cohort. Keep cycle history after closure. Keep the display label independent of the domain model.
-- Cohorts are persistent campaign groups. Players and GMs can inspect rosters. Moving a player to another cohort requires GM authorization.
+- Cohorts are persistent campaign groups. Kevin supports viewing cohort counts and levels, GM assignment and level changes, and administrator creation and merging. Cohort roster views and the authorization and advancement gaps in the alignment map remain to be addressed.
 - A GM drafts a mission with a title, hook, cohort, capacity, and assigned GM. Publish it with current slots and roster through an interactive Discord announcement and a persistent discussion thread. Update the existing presentation when mission details, roster, or schedule change.
 - Implement join, leave, and switch as transactional operations, with at most one ordinary slot per player per cycle and no waitlists. Switching releases the old slot only if the new slot can be claimed. Enforce capacity under concurrent joins. Mission participation belongs to the player and survives character death. Keep GM assignment separate so a GM may run multiple missions and also occupy one ordinary player slot. Support authorized roster adjustments and GM reassignment.
 - Record cancellation explicitly. On completion, the GM records actual attendance separately from signups. Retain prior participation and support queries for the last mission attended. Make completion and rewards safe to retry.
@@ -38,7 +40,7 @@ The GM confirms the final slot. Kevin persists it, updates the Discord announcem
 
 GMs have equal campaign authority. Keep technical and infrastructure administration separate. Enforce permissions in application services using configured Discord roles and campaign state. Support suspension, removal, and reinstatement with an audit record of who acted and why. Privately notify the affected player and prevent suspended or removed players from participating in active missions while retaining their history.
 
-Consent is a planned part of registration. Design configurable questions concerning sensitive themes, direct involvement of a player's character, and interactions between characters. Allow players to revise their responses. Keep answers private and support access for authorized GMs preparing a mission involving those players. GMs apply the boundaries in play. The current registration flow runs without a questionnaire while its content and visibility policies are defined.
+A consent form is being prepared, potentially in Google Forms. The Foundry access DM contains a placeholder notice. The existing standalone validator can support future integration. Decide form collection and integration when the form is ready.
 
 ## 5. Import character statistics and add Discord rolls
 
@@ -56,7 +58,7 @@ Build Discord purchase selection on the Shop Catalog. Evaluate credit price,
 availability, and campaign exceptions before charging the ledger. Use the
 same Foundry UUID for reward grants, loot claims, and inventory delivery.
 
-Let players and authorized GMs inspect inventory and request supported add or remove operations for the active actor. Track requested and completed operations separately using stable operation IDs. Reconcile associated resource transactions so a failed Foundry operation cannot silently consume payment. Defer equipment and investment workflows until needed and supported.
+Anyone in the campaign server can use grant and remove for their own or another player's active character. Kevin persists and tracks delivery requests using stable operation IDs. Fluxgate applies queued changes from eligible Foundry browsers. For future economic workflows, reconcile associated resource transactions so a failed Foundry operation cannot silently consume payment. Defer equipment and investment workflows until needed and supported.
 
 Use actual mission attendees as the initial eligible recipients for rewards and loot. Approval of the party report releases the base allowance. Settle GM-approved loot separately using the TIC compensation formula, with rounding still open.
 
@@ -67,14 +69,15 @@ Inspect the deployment and API before writing the client. Let players search cam
 ## Open campaign decisions
 
 - Consent questions, answer categories, and access policy.
-- Cohort progression and mission demand weighting.
+- Cohort progression during ongoing missions, historical characters, Vanguard merges, and mission demand weighting.
 - Scheduling recommendation scoring and notification or reminder policy.
 - Salary calculation and distribution.
+- Any future starting resource rule requires GM agreement. New characters start with zero credits, downtime, and UPBs.
 - UPB acquisition, transfer-specific rules, crafting, and conversion. Player-to-player UPB transfers are allowed.
 - Loot compensation rounding and equipment price conversion.
 - Mission report template and XWiki publication workflow.
 
-Implement the surrounding workflows with replaceable policy decisions. Ask about a specific undecided rule when it materially blocks work.
+Ask the campaign owner before settling an ambiguous workflow, permission, campaign rule, or automation trigger. Record confirmed decisions in the TIC specification alongside the implementation change.
 
 ## Implementation constraints
 

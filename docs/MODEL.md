@@ -12,7 +12,7 @@ erDiagram
     COHORTS ||--o{ COHORT_MILESTONES : "advances"
     PLAYERS }o--|| COHORTS : "defaults new characters to"
 
-    CHARACTERS |o--o| REGISTRATIONS : "approval record"
+    CHARACTERS |o--o| REGISTRATIONS : "registration record"
     CHARACTERS ||--|| CHARACTER_ATTRIBUTES : "has"
     CHARACTERS ||--o{ CHARACTER_SKILLS : "has"
     CHARACTERS ||--o{ LEDGER_TRANSACTIONS : "logs"
