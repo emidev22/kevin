@@ -6,10 +6,12 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
+from src.application.onboarding import can_review
 from src.database import async_session_maker
 from src.services.cohort_service import CohortService
 from src.services.player_service import PlayerService
 from src.views.discord.autocomplete import autocomplete_from
+from src.views.discord.cogs.registration import roles
 
 cohort_autocomplete = autocomplete_from(CohortService.list_matching_cohort_names)
 
@@ -77,7 +79,8 @@ class InfoCog(
         embed = discord.Embed(title=f"Player: {player.player_name}", color=discord.Color.blurple())
         embed.add_field(name="Discord", value=target.mention, inline=True)
         embed.add_field(name="Registered", value=discord.utils.format_dt(player.created_at, style="R"), inline=True)
-        embed.add_field(name="Game Master", value="Yes" if player.is_gm else "No", inline=True)
+        is_gm = can_review(interaction.guild_id, roles(target))
+        embed.add_field(name="Game Master", value="Yes" if is_gm else "No", inline=True)
         embed.add_field(name="Cohort", value=player.cohort.name, inline=True)
         embed.add_field(
             name="Active character",

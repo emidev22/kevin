@@ -6,10 +6,12 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
+from src.application.onboarding import can_review
 from src.database import async_session_maker
+from src.models.cohort import MAX_LEVEL, MIN_LEVEL
 from src.services.cohort_service import CohortService
 from src.services.player_service import PlayerService
-from src.models.cohort import MIN_LEVEL, MAX_LEVEL
+from src.views.discord.cogs.registration import roles
 
 
 def cohort_autocomplete(method):
@@ -26,10 +28,8 @@ class CohortCog(commands.Cog):
     cohort = app_commands.Group(name="cohort", description="View and manage campaign cohorts")
 
     async def require_gm(self, interaction: discord.Interaction) -> bool:
-        async with async_session_maker() as session:
-            player = await PlayerService.get_by_discord_id(session, interaction.user.id)
-        if player is None or not player.is_gm:
-            await interaction.response.send_message("This command is for registered GMs.", ephemeral=True)
+        if not can_review(interaction.guild_id, roles(interaction.user)):
+            await interaction.response.send_message("GM access required.", ephemeral=True)
             return False
         return True
 

@@ -5,10 +5,32 @@ import pytest
 from discord import app_commands
 from discord.ext import commands
 
+import src.application.onboarding as onboarding
+import src.views.discord.cogs.cohorts as cohorts_module
 import src.views.discord.cogs.registration as registration_module
 import src.views.discord.cogs.status as status_module
 from src.views.discord.cogs.registration import RegistrationCog
 from src.views.discord.cogs.status import StatusCog
+
+
+@pytest.mark.asyncio
+async def test_cohort_gm_access_uses_current_roles_and_campaign_guild(monkeypatch) -> None:
+    monkeypatch.setattr(onboarding.settings, "DISCORD_GUILD_ID", 100)
+    monkeypatch.setattr(onboarding.settings, "DISCORD_GM_ROLE_IDS", [200])
+    role_ids = {200}
+    monkeypatch.setattr(cohorts_module, "roles", lambda member: role_ids)
+    interaction = MagicMock()
+    interaction.guild_id = 100
+    interaction.response.send_message = AsyncMock()
+    cog = cohorts_module.CohortCog()
+
+    assert await cog.require_gm(interaction)
+    role_ids.clear()
+    assert not await cog.require_gm(interaction)
+    role_ids.add(200)
+    interaction.guild_id = 101
+    assert not await cog.require_gm(interaction)
+    assert interaction.response.send_message.await_count == 2
 
 
 @pytest.mark.asyncio
