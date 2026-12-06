@@ -42,6 +42,7 @@ class KevinBot(commands.Bot):
 
         for extension in (
             "src.views.discord.cogs.cohorts",
+            "src.views.discord.cogs.cycles",
             "src.views.discord.cogs.registration",
             "src.views.discord.cogs.resources",
             "src.views.discord.cogs.inventory",

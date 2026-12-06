@@ -70,7 +70,8 @@ uv run python -m src.main
 Basic Discord commands:
 
 * `/cohorts` lists cohorts, levels, and registered player counts.
-* `/register player` privately submits your application for GM review. Users with a configured GM role are approved automatically.
+* `/cycle open` opens a cycle with inclusive `YYYY-MM-DD` dates, a directive and rules; `/cycle status` shows current interest by cohort. `/cycle extend` and `/cycle close` are GM commands. Players can toggle interest on the announcement. Configure `DISCORD_CYCLE_CHANNEL_ID` and `DISCORD_CYCLE_NOTIFY_ROLE_ID`, and use `/cycle publish` if posting failed.
+* `/register player` submits your application for GM review. Users with a configured GM role are approved automatically.
 * GMs use `/register pending`, `/register approve`, `/register reject`, and `/register retry`.
 * `/register character name:<name>` automatically registers your active character and creates a blank named actor in your personal Foundry folder. Rerun it to resume setup if Foundry was unavailable.
 * Edit the actor in Foundry and discuss statblock review directly with your GM.

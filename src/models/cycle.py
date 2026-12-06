@@ -1,9 +1,11 @@
 """Campaign Cycle database models."""
 
 import enum
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import TYPE_CHECKING
+from uuid import UUID
 
+from sqlalchemy import BigInteger, UniqueConstraint
 from sqlalchemy.orm import Mapped
 from sqlmodel import Field, Relationship
 
@@ -35,6 +37,19 @@ class Cycle(BaseTable, table=True):
     )
     ended_at: datetime | None = Field(default=None)
     coordinator_notes: str | None = Field(default=None)
+    start_date: date | None = Field(default=None)
+    end_date: date | None = Field(default=None)
+    rules: str | None = Field(default=None)
+    announcement_id: int | None = Field(default=None, sa_type=BigInteger)
 
     # Relationships
     milestones: Mapped[list[CohortMilestone]] = Relationship(back_populates="cycle")
+
+
+class CycleInterest(BaseTable, table=True):
+    """A registered player's interest in participating during a cycle."""
+
+    __table_args__ = (UniqueConstraint("cycle_id", "player_id", name="uq_cycle_interest_player"),)
+
+    cycle_id: UUID = Field(foreign_key="cycles.id", index=True, nullable=False)
+    player_id: UUID = Field(foreign_key="players.id", index=True, nullable=False)

@@ -22,6 +22,8 @@ class Settings(BaseSettings):
     DISCORD_GUILD_ID: int | None = None
     DISCORD_GM_ROLE_IDS: list[int] = []
     DISCORD_LEDGER_FORUM_ID: int | None = None
+    DISCORD_CYCLE_CHANNEL_ID: int | None = None
+    DISCORD_CYCLE_NOTIFY_ROLE_ID: int | None = None
 
     # PostgreSQL Connection Parameters
     POSTGRES_USER: str = "kevin"

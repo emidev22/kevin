@@ -4,7 +4,7 @@ from src.models.attributes import CharacterAttributes
 from src.models.base import BaseTable
 from src.models.character import Character, CharacterClass, CharacterStatus
 from src.models.cohort import Cohort, CohortMilestone
-from src.models.cycle import Cycle, CycleStatus
+from src.models.cycle import Cycle, CycleInterest, CycleStatus
 from src.models.foundry_compendium import FoundryCompendiumImage, FoundryCompendiumItem
 from src.models.inventory_delivery import InventoryDelivery
 from src.models.player import Player
@@ -22,6 +22,7 @@ __all__ = [
     "Cohort",
     "CohortMilestone",
     "Cycle",
+    "CycleInterest",
     "CycleStatus",
     "FoundryCompendiumImage",
     "FoundryCompendiumItem",
