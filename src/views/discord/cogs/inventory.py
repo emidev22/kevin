@@ -137,7 +137,7 @@ class InventoryCog(commands.GroupCog, group_name="inventory", group_description=
         note: str | None,
     ) -> None:
         """Save the request, then attempt to send it to Starforge."""
-        await interaction.response.defer(ephemeral=True)
+        await interaction.response.defer()
         try:
             async with async_session_maker() as session:
                 delivery = await inventory_delivery.request(
@@ -153,7 +153,7 @@ class InventoryCog(commands.GroupCog, group_name="inventory", group_description=
                 )
         except (inventory_delivery.DeliveryError, ledger.LedgerError, ValidationError) as exc:
             message = "Enter a valid Foundry item ID and quantity." if isinstance(exc, ValidationError) else str(exc)
-            await interaction.followup.send(message, ephemeral=True)
+            await interaction.followup.send(message)
             return
 
         interaction.client.dispatch("campaign_work_added")
@@ -173,7 +173,6 @@ class InventoryCog(commands.GroupCog, group_name="inventory", group_description=
                 log.warning("Inventory delivery {} handoff deferred ({})", delivery.id, type(exc).__name__)
         await interaction.followup.send(
             f"{delivery_line(delivery)}\nUse `/inventory deliveries` to check its progress.",
-            ephemeral=True,
             allowed_mentions=discord.AllowedMentions.none(),
         )
 
@@ -194,11 +193,10 @@ class InventoryCog(commands.GroupCog, group_name="inventory", group_description=
                     )
                 ).all()
         except ledger.LedgerError as exc:
-            await interaction.response.send_message(str(exc), ephemeral=True)
+            await interaction.response.send_message(str(exc))
             return
         await interaction.response.send_message(
             "\n".join(map(delivery_line, deliveries)) or "No inventory deliveries for this character.",
-            ephemeral=True,
             allowed_mentions=discord.AllowedMentions.none(),
         )
 

@@ -29,7 +29,7 @@ class CohortCog(commands.Cog):
 
     async def require_gm(self, interaction: discord.Interaction) -> bool:
         if not can_review(interaction.guild_id, roles(interaction.user)):
-            await interaction.response.send_message("GM access required.", ephemeral=True)
+            await interaction.response.send_message("GM access required.")
             return False
         return True
 
@@ -42,7 +42,7 @@ class CohortCog(commands.Cog):
             player = await PlayerService.get_by_discord_id(session, member.id)
             cohort = await CohortService.get_cohort_by_name(session, cohort_name)
             if player is None or cohort is None:
-                await interaction.response.send_message("Player or cohort was not found.", ephemeral=True)
+                await interaction.response.send_message("Player or cohort was not found.")
                 return
             await CohortService.assign_player(session, player, cohort)
         await interaction.response.send_message(f"{member.mention} and their characters are now in **{cohort.name}**.")
@@ -56,13 +56,13 @@ class CohortCog(commands.Cog):
             if cohort_name is None:
                 cohorts = await CohortService.list_cohorts(session)
                 if level is not None:
-                    await interaction.response.send_message("Choose a cohort when setting its level.", ephemeral=True)
+                    await interaction.response.send_message("Choose a cohort when setting its level.")
                     return
                 result = "\n".join(f"**{item.name}** — Level {item.level}" for item in cohorts)
             else:
                 cohort = await CohortService.get_cohort_by_name(session, cohort_name)
                 if cohort is None:
-                    await interaction.response.send_message("Cohort was not found.", ephemeral=True)
+                    await interaction.response.send_message("Cohort was not found.")
                     return
                 if level is not None:
                     await CohortService.set_level(session, cohort, level)
@@ -74,11 +74,11 @@ class CohortCog(commands.Cog):
     @cohort.command(name="create", description="Create a campaign cohort.")
     async def create(self, interaction: discord.Interaction, name: app_commands.Range[str, 1, 80], level: app_commands.Range[int, MIN_LEVEL, MAX_LEVEL] = MIN_LEVEL) -> None:
         if not interaction.user.guild_permissions.administrator:
-            await interaction.response.send_message("This command requires Discord administrator permission.", ephemeral=True)
+            await interaction.response.send_message("This command requires Discord administrator permission.")
             return
         async with async_session_maker() as session:
             if await CohortService.get_cohort_by_name(session, name):
-                await interaction.response.send_message("A cohort with that name already exists.", ephemeral=True)
+                await interaction.response.send_message("A cohort with that name already exists.")
                 return
             cohort = await CohortService.create_cohort(session, name, level)
         await interaction.response.send_message(f"Created **{cohort.name}** at level {cohort.level}.")
@@ -87,16 +87,16 @@ class CohortCog(commands.Cog):
     @app_commands.autocomplete(source=cohort_autocomplete(CohortService.list_matching_cohort_names), target=cohort_autocomplete(CohortService.list_matching_cohort_names))
     async def merge(self, interaction: discord.Interaction, source: str, target: str) -> None:
         if not interaction.user.guild_permissions.administrator:
-            await interaction.response.send_message("This command requires Discord administrator permission.", ephemeral=True)
+            await interaction.response.send_message("This command requires Discord administrator permission.")
             return
         if source.casefold() == target.casefold():
-            await interaction.response.send_message("Choose two different cohorts.", ephemeral=True)
+            await interaction.response.send_message("Choose two different cohorts.")
             return
         async with async_session_maker() as session:
             source_cohort = await CohortService.get_cohort_by_name(session, source)
             target_cohort = await CohortService.get_cohort_by_name(session, target)
             if source_cohort is None or target_cohort is None:
-                await interaction.response.send_message("Source or receiving cohort was not found.", ephemeral=True)
+                await interaction.response.send_message("Source or receiving cohort was not found.")
                 return
             await CohortService.merge_cohorts(session, source_cohort, target_cohort)
         await interaction.response.send_message(f"Merged **{source}** into **{target}**. Members and their characters now use level {target_cohort.level}.")

@@ -45,7 +45,7 @@ async def show_character_info(
         await interaction.response.send_message(embed=embed)
         return
 
-    await interaction.response.send_message(response, ephemeral=True)
+    await interaction.response.send_message(response)
 
 
 class InfoCog(
@@ -72,7 +72,6 @@ class InfoCog(
         if player is None:
             await interaction.response.send_message(
                 f"{target.mention} is not registered as a player.",
-                ephemeral=True,
             )
             return
 
@@ -126,7 +125,6 @@ class InfoCog(
             if cohort is None:
                 await interaction.response.send_message(
                     not_found_message,
-                    ephemeral=True,
                 )
                 return
 

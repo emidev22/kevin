@@ -45,7 +45,7 @@ def resource_group(name: str, resource: ResourceType) -> app_commands.Group:
         player: discord.Member | None,
         recipient: discord.Member | None = None,
     ) -> None:
-        await interaction.response.defer(ephemeral=True)
+        await interaction.response.defer()
         owner = player or interaction.user
         try:
             async with async_session_maker() as session:
@@ -63,7 +63,7 @@ def resource_group(name: str, resource: ResourceType) -> app_commands.Group:
                     recipient_id=recipient.id if recipient else None,
                 )
         except ledger.LedgerError as exc:
-            await interaction.followup.send(str(exc), ephemeral=True)
+            await interaction.followup.send(str(exc))
             return
 
         interaction.client.dispatch("campaign_work_added")
@@ -71,7 +71,7 @@ def resource_group(name: str, resource: ResourceType) -> app_commands.Group:
             await publish(interaction, member) for member in (owner, recipient) if isinstance(member, discord.Member)
         ]
         status = "Transaction recorded." if recorded else "This transaction was already recorded."
-        await interaction.followup.send("\n".join([status, *results]), ephemeral=True)
+        await interaction.followup.send("\n".join([status, *results]))
 
     @group.command(name="balance", description="Show the balance and ledger link.")
     async def show_balance(interaction: discord.Interaction, player: discord.Member | None = None) -> None:
@@ -85,7 +85,7 @@ def resource_group(name: str, resource: ResourceType) -> app_commands.Group:
                 message += f"\nhttps://discord.com/channels/{interaction.guild_id}/{character.ledger_thread_id}"
         except ledger.LedgerError as exc:
             message = str(exc)
-        await interaction.response.send_message(message, ephemeral=True)
+        await interaction.response.send_message(message)
 
     @group.command(name="history", description="Show the most recent operations for this resource.")
     async def history(interaction: discord.Interaction, player: discord.Member | None = None) -> None:
@@ -109,10 +109,10 @@ def resource_group(name: str, resource: ResourceType) -> app_commands.Group:
             if character.ledger_thread_id:
                 embed.url = f"https://discord.com/channels/{interaction.guild_id}/{character.ledger_thread_id}"
         except ledger.LedgerError as exc:
-            await interaction.response.send_message(str(exc), ephemeral=True)
+            await interaction.response.send_message(str(exc))
             return
         await interaction.response.send_message(
-            embed=embed, ephemeral=True, allowed_mentions=discord.AllowedMentions.none()
+            embed=embed, allowed_mentions=discord.AllowedMentions.none()
         )
 
     @group.command(description="Record resource spending. Comments are public.")
@@ -153,10 +153,10 @@ def resource_group(name: str, resource: ResourceType) -> app_commands.Group:
             if not isinstance(owner, discord.Member):
                 raise ledger.LedgerError("Use this command in the campaign server.")
         except ledger.LedgerError as exc:
-            await interaction.response.send_message(str(exc), ephemeral=True)
+            await interaction.response.send_message(str(exc))
             return
-        await interaction.response.defer(ephemeral=True)
-        await interaction.followup.send(await publish(interaction, owner), ephemeral=True)
+        await interaction.response.defer()
+        await interaction.followup.send(await publish(interaction, owner))
 
     return group
 

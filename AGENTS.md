@@ -10,6 +10,8 @@ Use the existing Python 3.14, discord.py, async SQLModel, PostgreSQL, Alembic, u
 
 Treat CLIs as development tools. Keep them out of player-facing command lists and add or expand CLI functionality only when explicitly requested.
 
+Discord command responses are public by default. Use ephemeral responses only when the campaign owner explicitly requests or approves them.
+
 Check the TIC specification before changing campaign behavior. Ask the campaign owner when the specification leaves a workflow, permission, campaign rule, or automation trigger ambiguous. Update the specification and its implementation status alongside confirmed behavior changes.
 
 ## Handoff to another machine
@@ -37,7 +39,7 @@ Player approval creates the campaign player, then provisions a passwordless pers
 ## Implemented in the working tree
 
 - **Discord basics.** `/hello`, `/cohorts`, `/info player`, `/info character`, `/info cohort`, and `/status`. Startup checks PostgreSQL, seeds Vanguard, loads extensions, and syncs commands.
-- **Registration.** Private `/register player` application and automatic `/register character` setup. GMs review player applications through `/register pending`, `approve`, and `reject`. `/register retry` repairs provisioning and ledger setup. `/register retire` closes an active character and accepts `deceased:True`. Authorization checks configured guild and GM role IDs in the application. The consent validator is standalone and consent is intentionally deferred. Suspension, removal, and reinstatement are still pending.
+- **Registration.** `/register player` application and automatic `/register character` setup. GMs review player applications through `/register pending`, `approve`, and `reject`. `/register retry` repairs provisioning and ledger setup. `/register retire` closes an active character and accepts `deceased:True`. Authorization checks configured guild and GM role IDs in the application. The consent validator is standalone and consent is intentionally deferred. Suspension, removal, and reinstatement are still pending.
 - **Foundry provisioning.** Approval commits before external calls. Provisioning persists caller-supplied IDs and reconciles account, folder, and actor by ID. Retry player setup first if actor setup is waiting on the account or folder. The live Foundry test verified that v14 preserves supplied IDs when `keepId` is a top-level document operation field. Full Discord-to-Foundry approval and fault recovery still need a live test. Keep the Starforge middleware and Fluxgate module in the companion repository.
 - **Global Update Clock.** One 90-second background cycle processes unfinished player provisioning, Kevin's tracked inventory deliveries, and missing ledger receipts. PostgreSQL records outstanding work. The cycle pauses when idle and wakes on a committed request. Keep direct commands and status reads independent of the background schedule.
 - **Public character forum posts.** Character registration creates a post and adds the owner. The forum controls visibility. `src/views/discord/forum_threads.py` provides create, edit, archive/reopen, and membership helpers for ledger and future mission threads. Kevin stores thread IDs and uses a stable title containing the character UUID to recover an interrupted create. GM character setup retry can repair thread creation or membership.

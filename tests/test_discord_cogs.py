@@ -120,7 +120,6 @@ async def test_register_player_uses_supplied_name_and_sends_private_confirmation
     register_player.assert_awaited_once_with(session, 123, "Pilot Name")
     interaction.response.send_message.assert_awaited_once_with(
         "Application submitted for GM review.",
-        ephemeral=True,
     )
 
 
