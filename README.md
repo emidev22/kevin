@@ -13,7 +13,7 @@ Kevin is the campaign orchestration service in the [TIC project hub](https://git
 
 ## Status
 
-Kevin currently provides player and character onboarding, cohort and character lookup, retryable Foundry provisioning, and public character ledgers for credits, downtime, and UPBs. Players can queue and track Foundry grants and removals from Discord. The AoN reference compendium supports async search. The Foundry-backed Shop Catalog can import and look up equipment, descriptions, and images. Cycle and mission workflows, Cyclotron scheduling, Foundry stat imports, equipment purchases and sales, Discord compendium lookup, and Infosphere integration are planned work.
+Kevin currently provides player and character onboarding, cohort and character lookup, an initial cycle lifecycle and participation-interest workflow, retryable Foundry provisioning, and public character ledgers for credits, downtime, and UPBs. Players can queue and track Foundry grants and removals from Discord. The AoN reference compendium supports async search. The Foundry-backed Shop Catalog can import and look up equipment, descriptions, and images. Mission workflows, Cyclotron scheduling, cycle closure summaries and inactivity checks, Foundry stat imports, equipment purchases and sales, Discord compendium lookup, and Infosphere integration are planned work.
 
 - [Roadmap and domain requirements](ROADMAP.md)
 - [Repository handoff and verification status](AGENTS.md)
@@ -24,6 +24,8 @@ Kevin currently provides player and character onboarding, cohort and character l
 ## Architecture
 
 Kevin uses Python 3.14, discord.py, async SQLModel, PostgreSQL, Alembic, uv, and Ruff. Discord cogs in `src/views/discord` call application workflows in `src/application`. Campaign models live in `src/models`, with persistence-oriented helpers in `src/services`.
+
+Shared GM authorization and per-member transaction locks live in `src/application/campaign_access.py`; Discord role extraction lives in `src/views/discord/permissions.py`. Registration, ledger, inventory, and cycle database queries belong to their application modules. Command responses are public by default; the cycle interest button's confirmation is ephemeral by owner decision.
 
 Kevin owns campaign membership, organization, resources, and history. Foundry owns character sheets and inventory. Cyclotron owns availability, and Infosphere owns campaign documentation. The embedded Compendium uses Wayfinder snapshots and a dedicated PostgreSQL schema.
 
@@ -71,14 +73,14 @@ Basic Discord commands:
 
 * `/cohorts` lists cohorts, levels, and registered player counts.
 * `/cycle open` opens a cycle with inclusive dates, a directive and rules. Enter `dd-mm` for the next occurrence or `dd-mm-yyyy` for an explicit date, including a past date. `/cycle extend` accepts the same date input; `/cycle close` closes the cycle. Players can toggle interest on the announcement, which shows counts by cohort; their confirmations are private. `/cycle status` also shows the counts. Configure `DISCORD_CYCLE_CHANNEL_ID` and `DISCORD_CYCLE_NOTIFY_ROLE_ID`, and use `/cycle publish` if posting failed.
-  Set `CYCLE_TIMEZONE` to the campaign's IANA time zone (default `UTC`); cycle dates start at 00:00 and end at 23:59 in that zone, and Discord displays absolute and relative timestamps.
+  Set `CYCLE_TIMEZONE` to the campaign's IANA time zone (default `UTC`); cycle dates start at 00:00 and end at 23:59 in that zone, and Discord displays absolute and relative timestamps. Single-digit days and months are accepted. Yearless dates resolve to the next occurrence, including today; a four-digit year specifies the exact date. If Discord posting fails, the cycle remains open and `/cycle publish` retries it.
 * `/register player` submits your application for GM review. Users with a configured GM role are approved automatically.
 * GMs use `/register pending`, `/register approve`, `/register reject`, and `/register retry`.
 * `/register character name:<name>` automatically registers your active character and creates a blank named actor in your personal Foundry folder. Rerun it to resume setup if Foundry was unavailable.
 * Edit the actor in Foundry and discuss statblock review directly with your GM.
-* `/register retire` closes the current character, with `deceased: True` to record a death. Both move the existing actor to a `Retired` subfolder in the player's Foundry folder. The GUC retries a queued move if Foundry is unavailable.
+* `/register retire member:<player>` closes the selected player's current character, with `deceased: True` to record a death. Both move the existing actor to a `Retired` subfolder in the player's Foundry folder. The GUC retries a queued move if Foundry is unavailable.
 * GMs use `/register revive member:<player> character:<character>` for either a retired or a deceased character. Choose the player first to see their eligible characters. Revival requires an empty active character slot and keeps the existing actor and ledger.
-* Player approval provisions the Foundry account and folder. Character registration links the Foundry actor and sets up the ledger. GMs can use `/register retry character:True` to repair setup for active characters.
+* Player approval provisions the Foundry account and folder. Character registration links the Foundry actor and sets up the ledger. GMs can use `/register retry member:<player> character:True` to repair setup for active characters.
 
 * `/info player` shows a registered player's registration date, GM status, active character, and cohort. Defaults to you.
 * `/info character` shows a player's active character details. Defaults to you.
@@ -146,7 +148,7 @@ Set `DISCORD_LEDGER_FORUM_ID` to the public ledger forum in the campaign
 guild. Give Kevin permission to view the forum, create posts, read message
 history, send messages in threads, and manage threads. Character registration opens
 one post and adds the owner as a thread member. An active character's ledger works while Foundry is offline.
-A GM can rerun setup with `/register retry character:True`. Forum visibility
+A GM can rerun setup with `/register retry member:<player> character:True`. Forum visibility
 controls who can read ledger posts.
 
 ### Resource commands

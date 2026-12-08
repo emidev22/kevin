@@ -9,6 +9,8 @@ erDiagram
     PLAYERS ||--o{ CHARACTERS : "owns"
     COHORTS ||--o{ CHARACTERS : "groups"
     CYCLES ||--o{ COHORT_MILESTONES : "records"
+    CYCLES ||--o{ CYCLE_INTERESTS : "collects"
+    PLAYERS ||--o{ CYCLE_INTERESTS : "expresses"
     COHORTS ||--o{ COHORT_MILESTONES : "advances"
     PLAYERS }o--|| COHORTS : "defaults new characters to"
 
@@ -61,6 +63,17 @@ erDiagram
         datetime started_at
         datetime ended_at "nullable"
         string coordinator_notes "nullable"
+        date start_date "nullable"
+        date end_date "nullable"
+        string rules "nullable"
+        bigint announcement_id "nullable"
+        datetime created_at
+    }
+
+    CYCLE_INTERESTS {
+        uuid id PK
+        uuid cycle_id FK
+        uuid player_id FK
         datetime created_at
     }
 
@@ -186,6 +199,9 @@ Fields:
 - `started_at`: UTC `datetime`, required
 - `ended_at`: `datetime | None`, optional
 - `coordinator_notes`: `str | None`, optional
+- `start_date`, `end_date`: optional inclusive `date` values; nullable for older records
+- `rules`: `str | None`, optional campaign rules or modifiers
+- `announcement_id`: `BigInteger | None`, optional Discord announcement message ID
 
 Enum values:
 - `INTAKE`
@@ -196,7 +212,10 @@ Enum values:
 Relationships:
 - `milestones`: list of `CohortMilestone`
 
-The stored model supports cycle metadata and milestones. Date-range validation, demand collection, and mission management are planned.
+Cycle commands open a cycle as `ACTIVE`, validate its inclusive date range, and close it as `COMPLETED`. The service serializes lifecycle and interest changes with a PostgreSQL advisory lock. The remaining enum phases are present in the model but are not used as automatic phases by this workflow. Mission management remains planned.
+
+### `CycleInterest`
+Defined in [src/models/cycle.py](../src/models/cycle.py). Each row records one registered player's interest in a cycle using required `cycle_id` and `player_id` foreign keys. A unique constraint permits at most one row per player and cycle. Removing interest deletes that row; closing the cycle preserves recorded interest.
 
 ### `Cohort`
 Defined in [src/models/cohort.py](../src/models/cohort.py).
