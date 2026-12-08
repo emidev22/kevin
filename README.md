@@ -70,7 +70,8 @@ uv run python -m src.main
 Basic Discord commands:
 
 * `/cohorts` lists cohorts, levels, and registered player counts.
-* `/cycle open` opens a cycle with inclusive `YYYY-MM-DD` dates, a directive and rules; `/cycle status` shows current interest by cohort. `/cycle extend` and `/cycle close` are GM commands. Players can toggle interest on the announcement. Configure `DISCORD_CYCLE_CHANNEL_ID` and `DISCORD_CYCLE_NOTIFY_ROLE_ID`, and use `/cycle publish` if posting failed.
+* `/cycle open` opens a cycle with inclusive dates, a directive and rules. Enter `dd-mm` for the next occurrence or `dd-mm-yyyy` for an explicit date, including a past date. `/cycle extend` accepts the same date input; `/cycle close` closes the cycle. Players can toggle interest on the announcement, which shows counts by cohort; their confirmations are private. `/cycle status` also shows the counts. Configure `DISCORD_CYCLE_CHANNEL_ID` and `DISCORD_CYCLE_NOTIFY_ROLE_ID`, and use `/cycle publish` if posting failed.
+  Set `CYCLE_TIMEZONE` to the campaign's IANA time zone (default `UTC`); cycle dates start at 00:00 and end at 23:59 in that zone, and Discord displays absolute and relative timestamps.
 * `/register player` submits your application for GM review. Users with a configured GM role are approved automatically.
 * GMs use `/register pending`, `/register approve`, `/register reject`, and `/register retry`.
 * `/register character name:<name>` automatically registers your active character and creates a blank named actor in your personal Foundry folder. Rerun it to resume setup if Foundry was unavailable.

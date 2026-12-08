@@ -2,8 +2,9 @@
 
 from functools import lru_cache
 from typing import Literal
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from pydantic import SecretStr, computed_field
+from pydantic import SecretStr, computed_field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import URL
 
@@ -24,6 +25,17 @@ class Settings(BaseSettings):
     DISCORD_LEDGER_FORUM_ID: int | None = None
     DISCORD_CYCLE_CHANNEL_ID: int | None = None
     DISCORD_CYCLE_NOTIFY_ROLE_ID: int | None = None
+    CYCLE_TIMEZONE: str = "UTC"
+
+    @field_validator("CYCLE_TIMEZONE")
+    @classmethod
+    def validate_cycle_timezone(cls, value: str) -> str:
+        """Require an available IANA timezone for cycle dates."""
+        try:
+            ZoneInfo(value)
+        except (ZoneInfoNotFoundError, ValueError) as exc:
+            raise ValueError("CYCLE_TIMEZONE must be an available IANA timezone") from exc
+        return value
 
     # PostgreSQL Connection Parameters
     POSTGRES_USER: str = "kevin"
