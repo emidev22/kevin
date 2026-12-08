@@ -6,9 +6,9 @@ from datetime import UTC, datetime
 from secrets import token_hex
 from typing import TYPE_CHECKING, Any
 
-from sqlalchemy import text
 from sqlmodel import col, select
 
+from src.application.campaign_access import can_review, lock_member
 from src.config import settings
 from src.integrations.foundry import APIError, FoundryClient, FoundryClientError
 from src.models.character import Character
@@ -28,20 +28,19 @@ ALREADY_PROVISIONED = "Foundry setup is already complete."
 PROVISIONING_DEFERRED = "Foundry setup is pending. Kevin will retry in the background."
 
 
-async def lock_member(session: AsyncSession, discord_id: int) -> None:
-    """Serialize decisions and provisioning for one applicant."""
-    await session.execute(text("SELECT pg_advisory_xact_lock(:member)"), {"member": discord_id})
-
-
-def can_review(guild_id: int | None, role_ids: set[int]) -> bool:
-    """Authorize campaign review using configured guild and GM roles."""
-    return bool(
-        guild_id and guild_id == settings.DISCORD_GUILD_ID and role_ids.intersection(settings.DISCORD_GM_ROLE_IDS)
+async def pending_applications(session: AsyncSession, *, limit: int = 15) -> list[Registration]:
+    """Return the oldest player applications awaiting review."""
+    result = await session.exec(
+        select(Registration)
+        .where(Registration.state == "pending", col(Registration.is_character).is_(False))
+        .order_by(Registration.created_at)
+        .limit(limit)
     )
+    return list(result.all())
 
 
 async def apply(session: AsyncSession, discord_id: int, name: str, *, auto_approve: bool = False) -> str:
-    """Record a private player application for a member."""
+    """Record a player application for a member."""
     await lock_member(session, discord_id)
     player = await PlayerService.get_by_discord_id(session, discord_id)
     pending = await session.exec(

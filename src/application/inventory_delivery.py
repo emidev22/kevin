@@ -8,8 +8,8 @@ from typing import TYPE_CHECKING, Literal
 from sqlmodel import col, select
 
 from src.application import shop_catalog
+from src.application.campaign_access import lock_member
 from src.application.ledger import active_character
-from src.application.onboarding import lock_member
 from src.config import settings
 from src.integrations.foundry import APIError, FoundryClientError
 from src.integrations.foundry.models import AddItem, RemoveItem
@@ -33,6 +33,17 @@ def require_campaign_guild(guild_id: int | None) -> None:
     """Allow inventory changes from the campaign server."""
     if guild_id is None or guild_id != settings.DISCORD_GUILD_ID:
         raise DeliveryError("Use this command in the campaign server.")
+
+
+async def recent_deliveries(session: AsyncSession, character_id: UUID, *, limit: int = 6) -> list[InventoryDelivery]:
+    """Return a character's most recent inventory requests."""
+    result = await session.exec(
+        select(InventoryDelivery)
+        .where(InventoryDelivery.character_id == character_id)
+        .order_by(col(InventoryDelivery.created_at).desc())
+        .limit(limit)
+    )
+    return list(result.all())
 
 
 async def request(

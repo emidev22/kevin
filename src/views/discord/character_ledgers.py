@@ -7,8 +7,8 @@ import discord
 from sqlalchemy import case, func
 from sqlmodel import col, select
 
+from src.application.campaign_access import lock_member
 from src.application.ledger import active_character, balance_summary
-from src.application.onboarding import lock_member
 from src.config import settings
 from src.database import async_session_maker
 from src.models.character import Character

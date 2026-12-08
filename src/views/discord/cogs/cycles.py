@@ -12,12 +12,12 @@ from discord.ext import commands
 from sqlalchemy import func
 from sqlmodel import select
 
-from src.application import cycles, onboarding
+from src.application import campaign_access, cycles
 from src.config import settings
 from src.database import async_session_maker
 from src.models.cycle import Cycle, CycleInterest, CycleStatus
 from src.utils import log
-from src.views.discord.cogs.registration import roles
+from src.views.discord.permissions import roles
 
 _announcement_lock = asyncio.Lock()
 
@@ -200,7 +200,7 @@ class CyclesCog(commands.GroupCog, group_name="cycle", group_description="Manage
         rules: app_commands.Range[str, 1, 800] | None = None,
     ) -> None:
         """Open a cycle using inclusive dates."""
-        if not onboarding.can_review(interaction.guild_id, roles(interaction.user)):
+        if not campaign_access.can_review(interaction.guild_id, roles(interaction.user)):
             await interaction.response.send_message("GM access required.")
             return
         try:
@@ -250,7 +250,7 @@ class CyclesCog(commands.GroupCog, group_name="cycle", group_description="Manage
     @app_commands.command(name="publish", description="Retry a missing cycle announcement (GM only).")
     async def publish_command(self, interaction: discord.Interaction) -> None:
         """Retry publication when opening could not post an announcement."""
-        if not onboarding.can_review(interaction.guild_id, roles(interaction.user)):
+        if not campaign_access.can_review(interaction.guild_id, roles(interaction.user)):
             await interaction.response.send_message("GM access required.")
             return
         await interaction.response.defer()
@@ -266,7 +266,7 @@ class CyclesCog(commands.GroupCog, group_name="cycle", group_description="Manage
     @app_commands.command(name="close", description="Close the current cycle (GM only).")
     async def close(self, interaction: discord.Interaction) -> None:
         """Close the current cycle while preserving its history."""
-        if not onboarding.can_review(interaction.guild_id, roles(interaction.user)):
+        if not campaign_access.can_review(interaction.guild_id, roles(interaction.user)):
             await interaction.response.send_message("GM access required.")
             return
         await interaction.response.defer()
@@ -285,7 +285,7 @@ class CyclesCog(commands.GroupCog, group_name="cycle", group_description="Manage
     @app_commands.describe(end="New end date: dd-mm or dd-mm-yyyy")
     async def extend(self, interaction: discord.Interaction, end: str) -> None:
         """Extend a cycle's deadline and update its announcement."""
-        if not onboarding.can_review(interaction.guild_id, roles(interaction.user)):
+        if not campaign_access.can_review(interaction.guild_id, roles(interaction.user)):
             await interaction.response.send_message("GM access required.")
             return
         try:

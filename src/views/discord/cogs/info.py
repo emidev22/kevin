@@ -6,12 +6,12 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
-from src.application.onboarding import can_review
+from src.application.campaign_access import can_review
 from src.database import async_session_maker
 from src.services.cohort_service import CohortService
 from src.services.player_service import PlayerService
 from src.views.discord.autocomplete import autocomplete_from
-from src.views.discord.cogs.registration import roles
+from src.views.discord.permissions import roles
 
 cohort_autocomplete = autocomplete_from(CohortService.list_matching_cohort_names)
 

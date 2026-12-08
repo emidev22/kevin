@@ -6,14 +6,13 @@ from typing import TYPE_CHECKING
 
 import discord
 from discord import app_commands
-from sqlmodel import select
 
 from src.application import ledger
 from src.database import async_session_maker
-from src.models.transaction import LedgerTransaction, ResourceType, TransactionType
+from src.models.transaction import ResourceType, TransactionType
 from src.utils import log
 from src.views.discord.character_ledgers import publish_character_ledger, receipt
-from src.views.discord.cogs.registration import roles
+from src.views.discord.permissions import roles
 
 if TYPE_CHECKING:
     from discord.ext import commands
@@ -94,14 +93,7 @@ def resource_group(name: str, resource: ResourceType) -> app_commands.Group:
             ledger.authorize(interaction.guild_id, roles(interaction.user), interaction.user.id, owner.id)
             async with async_session_maker() as session:
                 character = await ledger.active_character(session, owner.id)
-                entries = (
-                    await session.exec(
-                        select(LedgerTransaction)
-                        .where(LedgerTransaction.character_id == character.id, LedgerTransaction.resource == resource)
-                        .order_by(LedgerTransaction.created_at.desc(), LedgerTransaction.id.desc())
-                        .limit(5)
-                    )
-                ).all()
+                entries = await ledger.recent_transactions(session, character.id, resource)
             embed = discord.Embed(
                 title=f"Recent {resource.value} transactions",
                 description="\n\n".join(map(receipt, entries)) or "No transactions yet.",
@@ -111,9 +103,7 @@ def resource_group(name: str, resource: ResourceType) -> app_commands.Group:
         except ledger.LedgerError as exc:
             await interaction.response.send_message(str(exc))
             return
-        await interaction.response.send_message(
-            embed=embed, allowed_mentions=discord.AllowedMentions.none()
-        )
+        await interaction.response.send_message(embed=embed, allowed_mentions=discord.AllowedMentions.none())
 
     @group.command(description="Record resource spending. Comments are public.")
     async def spend(

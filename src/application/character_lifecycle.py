@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 
 from sqlmodel import col, select
 
-from src.application.onboarding import can_review, lock_member
+from src.application.campaign_access import can_review, lock_member
 from src.config import settings
 from src.integrations.foundry import APIError, FoundryClient, FoundryClientError
 from src.models.character import Character, CharacterStatus

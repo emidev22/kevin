@@ -207,7 +207,7 @@ async def test_interest_confirmation_is_ephemeral_and_refreshes_announcement(mon
 async def test_open_with_text_dates_opens_without_picker(monkeypatch):
     from src.views.discord.cogs import cycles as cog_module
 
-    monkeypatch.setattr(cog_module.onboarding, "can_review", lambda *_: True)
+    monkeypatch.setattr(cog_module.campaign_access, "can_review", lambda *_: True)
     monkeypatch.setattr(cog_module, "roles", lambda *_: set())
     monkeypatch.setattr(
         cog_module.cycles,

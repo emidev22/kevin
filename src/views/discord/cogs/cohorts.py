@@ -6,20 +6,15 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
-from src.application.onboarding import can_review
+from src.application.campaign_access import can_review
 from src.database import async_session_maker
 from src.models.cohort import MAX_LEVEL, MIN_LEVEL
 from src.services.cohort_service import CohortService
 from src.services.player_service import PlayerService
-from src.views.discord.cogs.registration import roles
+from src.views.discord.autocomplete import autocomplete_from
+from src.views.discord.permissions import roles
 
-
-def cohort_autocomplete(method):
-    async def callback(interaction: discord.Interaction, current: str) -> list[app_commands.Choice[str]]:
-        async with async_session_maker() as session:
-            names = await method(session, current)
-        return [app_commands.Choice(name=name, value=name) for name in names]
-    return callback
+cohort_autocomplete = autocomplete_from(CohortService.list_matching_cohort_names)
 
 
 class CohortCog(commands.Cog):
@@ -28,14 +23,16 @@ class CohortCog(commands.Cog):
     cohort = app_commands.Group(name="cohort", description="View and manage campaign cohorts")
 
     async def require_gm(self, interaction: discord.Interaction) -> bool:
+        """Require a current GM role in the configured campaign guild."""
         if not can_review(interaction.guild_id, roles(interaction.user)):
             await interaction.response.send_message("GM access required.")
             return False
         return True
 
     @cohort.command(name="assign", description="Assign a player and their characters to a cohort.")
-    @app_commands.autocomplete(cohort_name=cohort_autocomplete(CohortService.list_matching_cohort_names))
+    @app_commands.autocomplete(cohort_name=cohort_autocomplete)
     async def assign(self, interaction: discord.Interaction, member: discord.Member, cohort_name: str) -> None:
+        """Assign the player and their characters to a cohort."""
         if not await self.require_gm(interaction):
             return
         async with async_session_maker() as session:
@@ -48,8 +45,14 @@ class CohortCog(commands.Cog):
         await interaction.response.send_message(f"{member.mention} and their characters are now in **{cohort.name}**.")
 
     @cohort.command(name="level", description="View cohort levels or set one as a GM.")
-    @app_commands.autocomplete(cohort_name=cohort_autocomplete(CohortService.list_matching_cohort_names))
-    async def set_level(self, interaction: discord.Interaction, cohort_name: str | None = None, level: app_commands.Range[int, MIN_LEVEL, MAX_LEVEL] | None = None) -> None:
+    @app_commands.autocomplete(cohort_name=cohort_autocomplete)
+    async def set_level(
+        self,
+        interaction: discord.Interaction,
+        cohort_name: str | None = None,
+        level: app_commands.Range[int, MIN_LEVEL, MAX_LEVEL] | None = None,
+    ) -> None:
+        """Show cohort levels or change one when authorized."""
         if level is not None and not await self.require_gm(interaction):
             return
         async with async_session_maker() as session:
@@ -72,7 +75,13 @@ class CohortCog(commands.Cog):
         await interaction.response.send_message(result or "No cohorts have been created yet.")
 
     @cohort.command(name="create", description="Create a campaign cohort.")
-    async def create(self, interaction: discord.Interaction, name: app_commands.Range[str, 1, 80], level: app_commands.Range[int, MIN_LEVEL, MAX_LEVEL] = MIN_LEVEL) -> None:
+    async def create(
+        self,
+        interaction: discord.Interaction,
+        name: app_commands.Range[str, 1, 80],
+        level: app_commands.Range[int, MIN_LEVEL, MAX_LEVEL] = MIN_LEVEL,
+    ) -> None:
+        """Create a cohort when the invoking member is an administrator."""
         if not interaction.user.guild_permissions.administrator:
             await interaction.response.send_message("This command requires Discord administrator permission.")
             return
@@ -84,8 +93,9 @@ class CohortCog(commands.Cog):
         await interaction.response.send_message(f"Created **{cohort.name}** at level {cohort.level}.")
 
     @cohort.command(name="merge", description="Merge one cohort into another and delete the source cohort.")
-    @app_commands.autocomplete(source=cohort_autocomplete(CohortService.list_matching_cohort_names), target=cohort_autocomplete(CohortService.list_matching_cohort_names))
+    @app_commands.autocomplete(source=cohort_autocomplete, target=cohort_autocomplete)
     async def merge(self, interaction: discord.Interaction, source: str, target: str) -> None:
+        """Move a cohort's records to another and remove the source."""
         if not interaction.user.guild_permissions.administrator:
             await interaction.response.send_message("This command requires Discord administrator permission.")
             return
@@ -99,7 +109,9 @@ class CohortCog(commands.Cog):
                 await interaction.response.send_message("Source or receiving cohort was not found.")
                 return
             await CohortService.merge_cohorts(session, source_cohort, target_cohort)
-        await interaction.response.send_message(f"Merged **{source}** into **{target}**. Members and their characters now use level {target_cohort.level}.")
+        await interaction.response.send_message(
+            f"Merged **{source}** into **{target}**. Members and their characters now use level {target_cohort.level}."
+        )
 
     @app_commands.command(name="cohorts", description="List cohorts and their registered player counts.")
     async def cohorts(self, interaction: discord.Interaction) -> None:

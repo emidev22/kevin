@@ -6,12 +6,14 @@ from typing import TYPE_CHECKING
 
 from sqlmodel import select
 
-from src.application.onboarding import can_review, lock_member
+from src.application.campaign_access import can_review, lock_member
 from src.config import settings
 from src.models.transaction import LedgerTransaction, ResourceType, TransactionType
 from src.services.player_service import PlayerService
 
 if TYPE_CHECKING:
+    from uuid import UUID
+
     from sqlmodel.ext.asyncio.session import AsyncSession
 
     from src.models.character import Character
@@ -38,6 +40,19 @@ async def active_character(session: AsyncSession, discord_id: int) -> Character:
     if character is None:
         raise LedgerError("That player has no active campaign character.")
     return character
+
+
+async def recent_transactions(
+    session: AsyncSession, character_id: UUID, resource: ResourceType, *, limit: int = 5
+) -> list[LedgerTransaction]:
+    """Return recent transactions for one character and resource."""
+    result = await session.exec(
+        select(LedgerTransaction)
+        .where(LedgerTransaction.character_id == character_id, LedgerTransaction.resource == resource)
+        .order_by(LedgerTransaction.created_at.desc(), LedgerTransaction.id.desc())
+        .limit(limit)
+    )
+    return list(result.all())
 
 
 def balance(character: Character, resource: ResourceType) -> int:

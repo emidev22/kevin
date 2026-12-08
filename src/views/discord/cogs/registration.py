@@ -5,19 +5,13 @@ from uuid import UUID
 import discord
 from discord import app_commands
 from discord.ext import commands
-from sqlmodel import col, select
 
-from src.application import character_lifecycle, onboarding
+from src.application import campaign_access, character_lifecycle, onboarding
 from src.config import settings
 from src.database import async_session_maker
-from src.models.registration import Registration
 from src.utils import log
 from src.views.discord.character_ledgers import ensure_character_ledger
-
-
-def roles(member: discord.Member | discord.User) -> set[int]:
-    """Return the member's configured Discord role identifiers."""
-    return {role.id for role in member.roles} if isinstance(member, discord.Member) else set()
+from src.views.discord.permissions import roles
 
 
 async def notify_foundry_ready(member: discord.Member) -> bool:
@@ -40,11 +34,9 @@ class RegistrationCog(commands.GroupCog, group_name="register", group_descriptio
         """Open or reuse the current application workflow."""
         name = player_name.strip()
         if not interaction.guild_id or interaction.guild_id != settings.DISCORD_GUILD_ID or not name:
-            await interaction.response.send_message(
-                "Apply from the campaign server with a display name."
-            )
+            await interaction.response.send_message("Apply from the campaign server with a display name.")
             return
-        is_gm = onboarding.can_review(interaction.guild_id, roles(interaction.user))
+        is_gm = campaign_access.can_review(interaction.guild_id, roles(interaction.user))
         if is_gm:
             await interaction.response.defer()
         async with async_session_maker() as session:
@@ -98,7 +90,7 @@ class RegistrationCog(commands.GroupCog, group_name="register", group_descriptio
     async def revive_choices(self, interaction: discord.Interaction, current: str) -> list[app_commands.Choice[str]]:
         """Suggest closed characters for the selected player."""
         member_id = getattr(interaction.namespace.member, "id", None)
-        if member_id is None or not onboarding.can_review(interaction.guild_id, roles(interaction.user)):
+        if member_id is None or not campaign_access.can_review(interaction.guild_id, roles(interaction.user)):
             return []
         async with async_session_maker() as session:
             characters = await character_lifecycle.revivable_characters(session, member_id, current.strip())
@@ -132,19 +124,11 @@ class RegistrationCog(commands.GroupCog, group_name="register", group_descriptio
     @app_commands.command(name="pending", description="List player applications awaiting GM review.")
     async def pending(self, interaction: discord.Interaction) -> None:
         """Show the oldest applications to campaign GMs."""
-        if not onboarding.can_review(interaction.guild_id, roles(interaction.user)):
+        if not campaign_access.can_review(interaction.guild_id, roles(interaction.user)):
             await interaction.response.send_message("GM access required.")
             return
         async with async_session_maker() as session:
-            records = (
-                await session.exec(
-                    select(Registration)
-                    .where(Registration.state == "pending")
-                    .where(col(Registration.is_character).is_(False))
-                    .order_by(Registration.created_at)
-                    .limit(15)
-                )
-            ).all()
+            records = await onboarding.pending_applications(session)
         message = "\n".join(
             f"{discord.utils.escape_markdown(record.name)} · <@{record.discord_id}>" for record in records
         )
@@ -163,7 +147,7 @@ class RegistrationCog(commands.GroupCog, group_name="register", group_descriptio
                 interaction.user.id,
                 interaction.guild_id,
                 roles(interaction.user),
-                is_gm=onboarding.can_review(interaction.guild_id, roles(member)),
+                is_gm=campaign_access.can_review(interaction.guild_id, roles(member)),
             )
         if message == "Application approved.":
             interaction.client.dispatch("campaign_work_added")
@@ -210,7 +194,7 @@ class RegistrationCog(commands.GroupCog, group_name="register", group_descriptio
         self, interaction: discord.Interaction, member: discord.Member, *, character: bool, resend_link: bool = False
     ) -> str:
         """Report provisioning and notification separately from approval."""
-        if not onboarding.can_review(interaction.guild_id, roles(interaction.user)):
+        if not campaign_access.can_review(interaction.guild_id, roles(interaction.user)):
             return "GM access required."
         ledger_message = await self.setup_ledger(member) if character else ""
         try:

@@ -1,27 +1,30 @@
 """Inventory requests and delivery status in Discord."""
 
+from __future__ import annotations
+
 import asyncio
 from collections import Counter
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 
 import discord
 from discord import app_commands
 from discord.ext import commands
 from pydantic import ValidationError
-from sqlmodel import col, select
 
 from src.application import inventory_delivery, ledger, shop_catalog
 from src.config import settings
 from src.database import async_session_maker
 from src.integrations.foundry import FoundryClient, FoundryClientError
-from src.models.inventory_delivery import InventoryDelivery
 from src.utils import log
 from src.views.discord.character_ledgers import try_publish_inventory_receipt
-from src.views.discord.cogs.registration import roles
+from src.views.discord.permissions import roles
+
+if TYPE_CHECKING:
+    from src.models.inventory_delivery import InventoryDelivery
 
 
 def delivery_line(delivery: InventoryDelivery) -> str:
-    """Summarize a delivery for private Discord responses."""
+    """Summarize a delivery for Discord responses."""
     item = discord.utils.escape_markdown((delivery.item_name or delivery.item_ref)[:100])
     action = "Add" if delivery.kind == "add_item" else "Remove"
     detail = f" · {discord.utils.escape_markdown(delivery.last_error[:80])}" if delivery.last_error else ""
@@ -184,14 +187,7 @@ class InventoryCog(commands.GroupCog, group_name="inventory", group_description=
             ledger.authorize(interaction.guild_id, roles(interaction.user), interaction.user.id, owner_id)
             async with async_session_maker() as session:
                 character = await ledger.active_character(session, owner_id)
-                deliveries = (
-                    await session.exec(
-                        select(InventoryDelivery)
-                        .where(InventoryDelivery.character_id == character.id)
-                        .order_by(col(InventoryDelivery.created_at).desc())
-                        .limit(6)
-                    )
-                ).all()
+                deliveries = await inventory_delivery.recent_deliveries(session, character.id)
         except ledger.LedgerError as exc:
             await interaction.response.send_message(str(exc))
             return
