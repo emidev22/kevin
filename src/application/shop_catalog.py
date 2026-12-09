@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from hashlib import md5
 from itertools import batched
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import func, update
 from sqlalchemy.dialects.postgresql import insert
@@ -41,7 +41,7 @@ class CatalogPriceError(ValueError):
 COPPER_PER_UNIT = {"cp": 1, "sp": 10, "gp": 100, "pp": 1000, "credits": 10, "upb": 10}
 
 
-def unit_price_credits(raw_price: dict | None) -> int:
+def unit_price_credits(raw_price: dict[str, Any] | None) -> int:
     """Normalize a Foundry single-item price to whole credits."""
     price = raw_price or {}
     value = price.get("value")
@@ -79,7 +79,7 @@ async def _download_image(client: FoundryClient, path: str) -> FoundryCompendium
 async def _refresh_images(
     session: AsyncSession, client: FoundryClient, paths: set[str], result: ShopSyncResult
 ) -> None:
-    table = FoundryCompendiumImage.__table__
+    table = FoundryCompendiumImage.__table__  # pyright: ignore[reportAttributeAccessIssue]
     for batch in batched(sorted(paths), 12, strict=False):
         images = await asyncio.gather(*(_download_image(client, path) for path in batch), return_exceptions=True)
         for image in images:
@@ -117,7 +117,7 @@ async def sync_packs(
     """Refresh selected packs and their shared image files in one transaction."""
     result = ShopSyncResult()
     image_paths: set[str] = set()
-    table = FoundryCompendiumItem.__table__
+    table = FoundryCompendiumItem.__table__  # pyright: ignore[reportAttributeAccessIssue]
     async with session.begin():
         # Use the two-key advisory lock space, separate from onboarding's Discord ID locks.
         await session.execute(text("SELECT pg_advisory_xact_lock(7142, 1)"))

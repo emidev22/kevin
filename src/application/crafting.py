@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from sqlmodel import select
 
@@ -23,7 +23,7 @@ if TYPE_CHECKING:
     from sqlmodel.ext.asyncio.session import AsyncSession
 
 
-def unit_price(raw_price: dict | None) -> int:
+def unit_price(raw_price: dict[str, Any] | None) -> int:
     """Convert the catalog credit price to UPBs at one per credit."""
     try:
         price = shop_catalog.unit_price_credits(raw_price)

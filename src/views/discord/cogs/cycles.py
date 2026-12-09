@@ -10,7 +10,7 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 from sqlalchemy import func
-from sqlmodel import select
+from sqlmodel import col, select
 
 from src.application import campaign_access, cycles
 from src.config import settings
@@ -71,10 +71,10 @@ async def refresh_announcement(message: discord.Message) -> bool:
             prefix = f"<@&{role_id}>\n" if role_id else ""
             content = prefix + cycle_text(cycle, counts)
         try:
-            kwargs = {"content": content, "allowed_mentions": discord.AllowedMentions.none()}
             if cycle.status == CycleStatus.COMPLETED:
-                kwargs["view"] = None
-            await message.edit(**kwargs)
+                await message.edit(content=content, allowed_mentions=discord.AllowedMentions.none(), view=None)
+            else:
+                await message.edit(content=content, allowed_mentions=discord.AllowedMentions.none())
         except discord.HTTPException as exc:
             log.warning("Could not refresh cycle announcement {}: {}", message.id, exc)
             return False
@@ -107,7 +107,7 @@ class InterestView(discord.ui.View):
     @discord.ui.button(
         label="Toggle participation interest", style=discord.ButtonStyle.primary, custom_id="cycle:interest"
     )
-    async def interest(self, interaction: discord.Interaction, button: discord.ui.Button) -> None:
+    async def interest(self, interaction: discord.Interaction, button: discord.ui.Button[discord.ui.View]) -> None:
         """Toggle the registered player's interest in this cycle."""
         del button
         if interaction.guild_id != settings.DISCORD_GUILD_ID or interaction.message is None:
@@ -142,7 +142,7 @@ class CyclesCog(commands.GroupCog, group_name="cycle", group_description="Manage
         async with async_session_maker() as session:
             cycle = (
                 await session.exec(
-                    select(Cycle).where(Cycle.announcement_id.is_not(None)).order_by(Cycle.number.desc())
+                    select(Cycle).where(col(Cycle.announcement_id).is_not(None)).order_by(col(Cycle.number).desc())
                 )
             ).first()
         if cycle is not None:
@@ -234,7 +234,9 @@ class CyclesCog(commands.GroupCog, group_name="cycle", group_description="Manage
             cycle = await cycles.current(session)
             count = (
                 (
-                    await session.exec(select(func.count(CycleInterest.id)).where(CycleInterest.cycle_id == cycle.id))
+                    await session.exec(
+                        select(func.count(col(CycleInterest.id))).where(CycleInterest.cycle_id == cycle.id)
+                    )
                 ).one()
                 if cycle
                 else 0

@@ -12,7 +12,7 @@ from src.models.base import BaseTable
 class InventoryDelivery(BaseTable, table=True):
     """One request and its latest observed Starforge outcome."""
 
-    __tablename__ = "inventory_deliveries"
+    __tablename__ = "inventory_deliveries"  # pyright: ignore[reportAssignmentType]
     __table_args__ = (
         CheckConstraint("quantity > 0", name="ck_inventory_deliveries_quantity"),
         CheckConstraint("kind IN ('add_item', 'remove_item')", name="ck_inventory_deliveries_kind"),

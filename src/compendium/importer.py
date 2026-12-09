@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import delete, select
 from sqlalchemy.dialects.postgresql import insert
+from sqlmodel import col
 
 from compendium.models import Entry
 from compendium.models.auxiliary import EntryCategory, EntryField, EntryFieldValue, EntrySearch
@@ -179,7 +180,7 @@ class Importer:
                     "markdown": document.get("markdown"),
                 }
             )
-            table = model.__table__
+            table = model.__table__  # pyright: ignore[reportAttributeAccessIssue]
             category_values[model].append(
                 {
                     column.name: entry_id if column.name == "id" else document.get(column.name)
@@ -218,7 +219,7 @@ class Importer:
             category_insert = insert(model).values(values)
             update_columns = {
                 column.name: getattr(category_insert.excluded, column.name)
-                for column in model.__table__.columns
+                for column in model.__table__.columns  # pyright: ignore[reportAttributeAccessIssue]
                 if column.name != "id"
             }
             await session.execute(category_insert.on_conflict_do_update(index_elements=[model.id], set_=update_columns))
@@ -264,7 +265,9 @@ class Importer:
                 )
             )
             field_rows_result = await session.execute(
-                select(EntryField.id, EntryField.field_path).where(EntryField.field_path.in_(tuple(field_definitions)))
+                select(col(EntryField.id), col(EntryField.field_path)).where(
+                    col(EntryField.field_path).in_(tuple(field_definitions))
+                )
             )
             field_ids: dict[str, int] = {}
             for row in field_rows_result:
@@ -272,7 +275,7 @@ class Importer:
                     raise RuntimeError(f"Database returned no ID for discovered field {row.field_path!r}")
                 field_ids[row.field_path] = row.id
             entry_ids = tuple(documents)
-            await session.execute(delete(EntryFieldValue).where(EntryFieldValue.entry_id.in_(entry_ids)))
+            await session.execute(delete(EntryFieldValue).where(col(EntryFieldValue.entry_id).in_(entry_ids)))
             values_to_insert = []
             for entry_id, field_path, value, value_type, array_index in field_values:
                 field_id = field_ids.get(field_path)

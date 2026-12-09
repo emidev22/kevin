@@ -15,7 +15,7 @@ from compendium.models.metadata import CompendiumModel
 class EntryCategory(CompendiumModel, table=True):
     """Many-to-many category membership for central entries."""
 
-    __tablename__ = "entry_categories"
+    __tablename__ = "entry_categories"  # pyright: ignore[reportAssignmentType]
 
     entry_id: str = Field(
         primary_key=True,
@@ -28,7 +28,7 @@ class EntryCategory(CompendiumModel, table=True):
 class EntryField(CompendiumModel, table=True):
     """Metadata for a dynamically discovered Wayfinder field."""
 
-    __tablename__ = "entry_fields"
+    __tablename__ = "entry_fields"  # pyright: ignore[reportAssignmentType]
 
     id: int | None = Field(default=None, primary_key=True)
     field_path: str = Field(unique=True)
@@ -41,7 +41,7 @@ class EntryField(CompendiumModel, table=True):
 class EntryFieldValue(CompendiumModel, table=True):
     """A discovered value for one entry and field."""
 
-    __tablename__ = "entry_field_values"
+    __tablename__ = "entry_field_values"  # pyright: ignore[reportAssignmentType]
 
     id: int | None = Field(default=None, primary_key=True)
     entry_id: str = Field(foreign_key="compendium.entries.id", ondelete="CASCADE")
@@ -59,7 +59,7 @@ class EntryFieldValue(CompendiumModel, table=True):
 class EntrySearch(CompendiumModel, table=True):
     """Full-text search document maintained alongside each central entry."""
 
-    __tablename__ = "entry_search"
+    __tablename__ = "entry_search"  # pyright: ignore[reportAssignmentType]
 
     entry_id: str = Field(
         primary_key=True,

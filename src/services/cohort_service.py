@@ -31,7 +31,7 @@ class CohortService:
         """Move a player and all their characters to the selected cohort."""
         player.cohort_id = cohort.id
         await session.exec(
-            Character.__table__.update().where(Character.player_id == player.id).values(cohort_id=cohort.id)
+            Character.__table__.update().where(Character.player_id == player.id).values(cohort_id=cohort.id)  # pyright: ignore[reportAttributeAccessIssue]
         )
         await session.commit()
 
@@ -44,12 +44,12 @@ class CohortService:
     @staticmethod
     async def merge_cohorts(session: AsyncSession, source: Cohort, target: Cohort) -> None:
         """Move the source roster and milestone history before removing the source."""
-        await session.exec(Player.__table__.update().where(Player.cohort_id == source.id).values(cohort_id=target.id))
+        await session.exec(Player.__table__.update().where(Player.cohort_id == source.id).values(cohort_id=target.id))  # pyright: ignore[reportAttributeAccessIssue]
         await session.exec(
-            Character.__table__.update().where(Character.cohort_id == source.id).values(cohort_id=target.id)
+            Character.__table__.update().where(Character.cohort_id == source.id).values(cohort_id=target.id)  # pyright: ignore[reportAttributeAccessIssue]
         )
         await session.exec(
-            CohortMilestone.__table__.update().where(CohortMilestone.cohort_id == source.id).values(cohort_id=target.id)
+            CohortMilestone.__table__.update().where(CohortMilestone.cohort_id == source.id).values(cohort_id=target.id)  # pyright: ignore[reportAttributeAccessIssue]
         )
         await session.delete(source)
         await session.commit()

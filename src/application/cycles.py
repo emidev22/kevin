@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import func
-from sqlmodel import select, text
+from sqlmodel import col, select, text
 
 from src.models.cohort import Cohort
 from src.models.cycle import Cycle, CycleInterest, CycleStatus
@@ -48,7 +48,10 @@ def parse_date(value: str, *, timezone: str, today: date | None = None) -> date:
 
 async def lock_cycle_changes(session: AsyncSession) -> None:
     """Serialize cycle lifecycle and participation changes across processes."""
-    await session.exec(text("SELECT pg_advisory_xact_lock(:key)"), params={"key": CYCLE_LOCK_KEY})
+    await session.exec(  # pyright: ignore[reportCallIssue, reportArgumentType]
+        text("SELECT pg_advisory_xact_lock(:key)"),  # pyright: ignore[reportArgumentType]
+        params={"key": CYCLE_LOCK_KEY},
+    )
 
 
 async def interest_counts(session: AsyncSession, cycle_id: UUID) -> list[tuple[str, int]]:
@@ -56,11 +59,14 @@ async def interest_counts(session: AsyncSession, cycle_id: UUID) -> list[tuple[s
     return list(
         (
             await session.exec(
-                select(Cohort.name, func.count(CycleInterest.id))
-                .outerjoin(Player, Player.cohort_id == Cohort.id)
-                .outerjoin(CycleInterest, (CycleInterest.player_id == Player.id) & (CycleInterest.cycle_id == cycle_id))
-                .group_by(Cohort.id, Cohort.name)
-                .order_by(Cohort.name)
+                select(col(Cohort.name), func.count(col(CycleInterest.id)))
+                .outerjoin(Player, col(Player.cohort_id) == col(Cohort.id))
+                .outerjoin(
+                    CycleInterest,
+                    (col(CycleInterest.player_id) == col(Player.id)) & (col(CycleInterest.cycle_id) == cycle_id),
+                )
+                .group_by(col(Cohort.id), col(Cohort.name))
+                .order_by(col(Cohort.name))
             )
         ).all()
     )

@@ -26,9 +26,11 @@ class WayfinderSource(Protocol):
 
     def categories(self) -> dict[str, int | None]:
         """Return available category names and optional entry counts."""
+        ...
 
     def search(self, category: str, limit: int, offset: int) -> list[dict[str, Any]]:
         """Return one page of category entries."""
+        ...
 
 
 @dataclass(frozen=True)
@@ -266,6 +268,7 @@ class SnapshotSynchronizer:
             raise ValueError(f"Wayfinder reported {expected_count} records for {category!r}, but returned {count}")
 
         manifest_path = self.snapshot_path / "manifest.json"
+        manifest: dict[str, Any]
         if manifest_path.exists():
             try:
                 manifest = json.loads(manifest_path.read_text(encoding="utf-8"))

@@ -1,6 +1,6 @@
 """Public REST request and response models."""
 
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
@@ -146,7 +146,7 @@ class Item(BaseModel):
     quantity: int | None = None
     level: int | None = None
     rarity: str | None = None
-    price: dict | None = None
+    price: dict[str, Any] | None = None
     img: str | None = None
     description: str | None = None
 

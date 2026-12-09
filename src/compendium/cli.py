@@ -10,6 +10,7 @@ from typing import Any
 
 import click
 from sqlalchemy import func, select
+from sqlmodel import col
 
 from compendium.config import Config
 from compendium.getter import Compendium
@@ -165,9 +166,9 @@ def categories(context: click.Context) -> None:
     async def get_categories() -> list[tuple[str, int]]:
         async with factory() as session:
             result = await session.execute(
-                select(EntryCategory.category, func.count())
-                .group_by(EntryCategory.category)
-                .order_by(EntryCategory.category)
+                select(col(EntryCategory.category), func.count())
+                .group_by(col(EntryCategory.category))
+                .order_by(col(EntryCategory.category))
             )
             return [(category, count) for category, count in result]
 

@@ -21,7 +21,7 @@ class Entry(CompendiumModel, table=True):
 
     @declared_attr.directive
     @classmethod
-    def __tablename__(cls) -> str:
+    def __tablename__(cls) -> str:  # pyright: ignore[reportIncompatibleVariableOverride]
         """Return the registry table name."""
         return "entries"
 

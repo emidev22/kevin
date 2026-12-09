@@ -13,7 +13,7 @@ class CategoryModel(CompendiumModel):
 
     @declared_attr.directive
     @classmethod
-    def __tablename__(cls) -> str:
+    def __tablename__(cls) -> str:  # pyright: ignore[reportIncompatibleVariableOverride]
         """Return the category table name."""
         return table_name_for_model_name(cls.__name__)
 

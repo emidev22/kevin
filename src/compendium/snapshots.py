@@ -47,7 +47,7 @@ class SnapshotStore:
             if not isinstance(details, dict):
                 raise ValueError(f"Invalid snapshot metadata for category {category!r}")
             filename = details.get("file")
-            if filename != f"{category}.jsonl":
+            if not isinstance(filename, str) or filename != f"{category}.jsonl":
                 raise ValueError(f"Snapshot filename for category {category!r} must be {category}.jsonl")
             snapshot_path = self.root / filename
             digest = hashlib.sha256()

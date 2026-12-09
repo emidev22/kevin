@@ -11,7 +11,7 @@ from sqlmodel import Field, SQLModel
 class FoundryCompendiumItem(SQLModel, table=True):
     """Indexed metadata for a physical item, keyed by its Foundry UUID."""
 
-    __tablename__ = "foundry_compendium_items"
+    __tablename__ = "foundry_compendium_items"  # pyright: ignore[reportAssignmentType]
 
     uuid: str = Field(primary_key=True, sa_type=Text)
     pack_id: str = Field(index=True, sa_type=Text)
@@ -29,7 +29,7 @@ class FoundryCompendiumItem(SQLModel, table=True):
 class FoundryCompendiumImage(SQLModel, table=True):
     """One cached image file shared by all equipment rows with that path."""
 
-    __tablename__ = "foundry_compendium_images"
+    __tablename__ = "foundry_compendium_images"  # pyright: ignore[reportAssignmentType]
 
     path: str = Field(primary_key=True, sa_type=Text)
     media_type: str = Field(sa_type=Text)

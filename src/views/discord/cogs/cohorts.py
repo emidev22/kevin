@@ -30,7 +30,7 @@ class CohortCog(commands.Cog):
         return True
 
     @cohort.command(name="assign", description="Assign a player and their characters to a cohort.")
-    @app_commands.autocomplete(cohort_name=cohort_autocomplete)
+    @app_commands.autocomplete(cohort_name=cohort_autocomplete)  # pyright: ignore[reportArgumentType]
     async def assign(self, interaction: discord.Interaction, member: discord.Member, cohort_name: str) -> None:
         """Assign the player and their characters to a cohort."""
         if not await self.require_gm(interaction):
@@ -45,7 +45,7 @@ class CohortCog(commands.Cog):
         await interaction.response.send_message(f"{member.mention} and their characters are now in **{cohort.name}**.")
 
     @cohort.command(name="level", description="View cohort levels or set one as a GM.")
-    @app_commands.autocomplete(cohort_name=cohort_autocomplete)
+    @app_commands.autocomplete(cohort_name=cohort_autocomplete)  # pyright: ignore[reportArgumentType]
     async def set_level(
         self,
         interaction: discord.Interaction,
@@ -82,7 +82,7 @@ class CohortCog(commands.Cog):
         level: app_commands.Range[int, MIN_LEVEL, MAX_LEVEL] = MIN_LEVEL,
     ) -> None:
         """Create a cohort when the invoking member is an administrator."""
-        if not interaction.user.guild_permissions.administrator:
+        if not isinstance(interaction.user, discord.Member) or not interaction.user.guild_permissions.administrator:
             await interaction.response.send_message("This command requires Discord administrator permission.")
             return
         async with async_session_maker() as session:
@@ -93,10 +93,10 @@ class CohortCog(commands.Cog):
         await interaction.response.send_message(f"Created **{cohort.name}** at level {cohort.level}.")
 
     @cohort.command(name="merge", description="Merge one cohort into another and delete the source cohort.")
-    @app_commands.autocomplete(source=cohort_autocomplete, target=cohort_autocomplete)
+    @app_commands.autocomplete(source=cohort_autocomplete, target=cohort_autocomplete)  # pyright: ignore[reportArgumentType]
     async def merge(self, interaction: discord.Interaction, source: str, target: str) -> None:
         """Move a cohort's records to another and remove the source."""
-        if not interaction.user.guild_permissions.administrator:
+        if not isinstance(interaction.user, discord.Member) or not interaction.user.guild_permissions.administrator:
             await interaction.response.send_message("This command requires Discord administrator permission.")
             return
         if source.casefold() == target.casefold():

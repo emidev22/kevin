@@ -1,4 +1,4 @@
-.PHONY: up down update logs test migrate migrate-clean migrate-run
+.PHONY: up down update logs test typecheck migrate migrate-clean migrate-run
 
 MSG ?= schema_update
 
@@ -16,6 +16,9 @@ logs:
 
 test:
 	uv run pytest
+
+typecheck:
+	uv run basedpyright --warnings
 
 migrate:
 	uv run alembic revision --autogenerate -m "$(MSG)"
