@@ -2,6 +2,12 @@
 
 Kevin supports Spacemarch, a persistent Starfinder 2e campaign with rotating mission groups and multiple GMs. The [README](README.md) describes the working bot and local setup. [AGENTS.md](AGENTS.md) records the repository handoff and verification status. [The model reference](docs/MODEL.md) describes the implemented schema.
 
+## Current priority: character management
+
+The campaign owner has prioritized making Kevin useful for managing characters from Discord. Focus the next implementation work on character statistics and checks, downtime and crafting, resource ledgers, and inventory controls, together with the character lifecycle and Foundry integration those workflows depend on. Verify and improve existing capabilities as well as filling missing ones. Foundry remains authoritative for character sheets and inventory; Kevin owns campaign resource balances and their ledger.
+
+The sections below retain the broader roadmap and do not indicate priority by their section numbers. Cycles, missions and scheduling remain planned, but do not take precedence over character management for the current work. Exact sequencing within character management can be chosen based on dependencies and campaign-owner direction; unresolved rules and workflows still require a decision before implementation.
+
 ## Application boundaries
 
 - **Kevin** runs on Python and discord.py. PostgreSQL owns campaign identity, permissions, consent, cohorts, cycles, missions, GM assignments, signups, attendance, scheduling decisions, and character resource balances and transactions.
@@ -45,6 +51,8 @@ A consent form is being prepared, potentially in Google Forms. The Foundry acces
 ## 5. Import character statistics and add Discord rolls
 
 Use Fluxgate's manual prepared-statistics JSON export to update the active Kevin character's cache. Import attributes, skills and Lore, saves, Perception, AC, and modifier breakdowns. Display basic character identity, class, level, and relevant statistics in Discord. Provide skill checks, saves, Perception checks, and generic rolls. Show the die, modifiers, and total. Use cached base modifiers and explicit situational modifiers. Populate skills from the export and keep Foundry authoritative for system calculations. The initial workflow uses manual export and import.
+
+Keep information screens text-based for now. A future presentation enhancement is to render compact character cards with a picture and statistics, styled with a CRT or hologram effect. The visual treatment and card-generation approach are not yet decided.
 
 ## 6. Connect the Shop Catalog, inventory, and rewards
 
