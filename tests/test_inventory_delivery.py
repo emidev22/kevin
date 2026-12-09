@@ -98,7 +98,7 @@ async def test_delivery_reuses_remote_id_and_only_polls_after_handoff():
         status="pending",
     )
     session = MagicMock()
-    session.exec = AsyncMock(return_value=MagicMock(one_or_none=lambda: delivery))
+    session.exec = AsyncMock(return_value=MagicMock(one_or_none=lambda: delivery, first=lambda: None))
     session.commit = AsyncMock()
     inventory = MagicMock()
     inventory.queue_add = AsyncMock(side_effect=[TransportError("response lost"), queued])

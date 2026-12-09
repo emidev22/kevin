@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Literal
 
 from sqlmodel import col, select
 
-from src.application import shop_catalog
+from src.application import crafting, shop_catalog
 from src.application.campaign_access import lock_member
 from src.application.ledger import active_character
 from src.config import settings
@@ -154,6 +154,8 @@ async def reconcile(
             if operation.item_name:
                 delivery.item_name = operation.item_name
             delivery.last_error = operation.error
+            if delivery.status in TERMINAL_STATUSES:
+                await crafting.settle_delivery(session, delivery)
     await session.commit()
     return delivery
 

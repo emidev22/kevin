@@ -39,6 +39,7 @@ async def test_command_extensions_register_cogs_and_groups() -> None:
     try:
         for extension in (
             "src.views.discord.cogs.character_statistics",
+            "src.views.discord.cogs.crafting",
             "src.views.discord.cogs.cohorts",
             "src.views.discord.cogs.registration",
             "src.views.discord.cogs.resources",
@@ -52,6 +53,11 @@ async def test_command_extensions_register_cogs_and_groups() -> None:
             await bot.load_extension(extension)
 
         command_names = {command.name for command in bot.tree.get_commands()}
+        assert {parameter.name for parameter in bot.tree.get_command("craft").parameters} == {
+            "item",
+            "work_dt",
+            "formula",
+        }
         assert {command.name for command in bot.tree.get_command("character").commands} == {"import"}
         assert {command.name for command in bot.tree.get_command("roll").commands} == {"check", "d20"}
         assert bot.get_cog("GlobalUpdateClockCog") is not None

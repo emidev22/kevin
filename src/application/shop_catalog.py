@@ -33,6 +33,30 @@ class ShopSyncError(RuntimeError):
     """The selected Foundry catalog could not safely replace the saved snapshot."""
 
 
+class CatalogPriceError(ValueError):
+    """A catalog entry has no usable single-item price."""
+
+
+# SF2e stores prices in these denominations and rounds copper value up to credits.
+COPPER_PER_UNIT = {"cp": 1, "sp": 10, "gp": 100, "pp": 1000, "credits": 10, "upb": 10}
+
+
+def unit_price_credits(raw_price: dict | None) -> int:
+    """Normalize a Foundry single-item price to whole credits."""
+    price = raw_price or {}
+    value = price.get("value")
+    if (
+        not isinstance(value, dict)
+        or not value
+        or price.get("per", 1) != 1
+        or any(unit not in COPPER_PER_UNIT or type(count) is not int or count < 0 for unit, count in value.items())
+    ):
+        raise CatalogPriceError("This item needs a supported single-item catalog price.")
+    copper = sum(COPPER_PER_UNIT[unit] * count for unit, count in value.items())
+    credits = (copper + 9) // 10
+    return credits
+
+
 @dataclass
 class ShopSyncResult:
     """Counts for the equipment and images handled by an import."""
