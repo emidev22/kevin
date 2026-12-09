@@ -19,6 +19,10 @@ erDiagram
     CHARACTERS ||--o{ CHARACTER_SKILLS : "has"
     CHARACTERS ||--o{ LEDGER_TRANSACTIONS : "logs"
     CYCLES |o--o{ LEDGER_TRANSACTIONS : "tracks"
+    CHARACTERS ||--o{ RETRAINING_PROJECTS : "requests"
+    CHARACTERS ||--o{ CRAFTING_PROJECTS : "crafts"
+    CHARACTERS ||--o{ INVENTORY_DELIVERIES : "receives"
+    INVENTORY_DELIVERIES |o--o| CRAFTING_PROJECTS : "fulfills"
 
     PLAYERS {
         uuid id PK
@@ -94,6 +98,7 @@ erDiagram
         string class_name "nullable"
         string species "nullable"
         string foundry_actor_id UK "nullable"
+        jsonb foundry_statistics "nullable"
         bigint ledger_thread_id UK "nullable"
         int credits
         int downtime
@@ -256,6 +261,7 @@ Fields:
 - `name`: `str`, required, indexed
 - `class_name` and `species`: optional character details
 - `foundry_actor_id`: optional, unique actor identifier
+- `foundry_statistics`: optional JSONB snapshot of the linked actor's prepared Fluxgate statistics
 - `ledger_thread_id`: optional, unique Discord forum thread ID
 - `credits`, `downtime`, `upbs`: required integer balances, each defaulting to zero and constrained to be nonnegative
 - `status`: `CharacterStatus`, default `ACTIVE`
@@ -342,9 +348,15 @@ Fields:
 
 Enum values:
 - `ResourceType.CREDITS`, `ResourceType.DOWNTIME`, `ResourceType.UPBS`
-- `TransactionType.GAIN`, `SPEND`, `SALARY`, `LOOT`, `TRANSFER`, `DOWNTIME`, `MANUAL`
+- `TransactionType.GAIN`, `SPEND`, `PURCHASE`, `SALARY`, `LOOT`, `TRANSFER`, `DOWNTIME`, `MANUAL`
 
 Notes:
 - The application commits append-only ledger entries and character balance updates in the same transaction. A transfer records both sides atomically.
 - Discord receipt publication follows the commit. Its message ID supports retry and reconciliation.
 - Mission associations are planned. Ledger entries can currently reference a cycle.
+
+### Downtime projects and deliveries
+
+- [RetrainingProject](../src/models/retraining.py) records the requested change, status, approved cost, and days spent. A partial unique index allows one pending or approved project per character. Spending DT advances the project and debits the ledger in the same transaction.
+- [CraftingProject](../src/models/crafting.py) stores the selected item, price, check result, and actual DT and UPB costs. A successful check links to a single inventory delivery. A confirmed delivery failure refunds the captured costs.
+- [InventoryDelivery](../src/models/inventory_delivery.py) stores the actor, exact item reference, quantity, Discord interaction and requester IDs, Starforge status, and Discord receipt state. For purchases, the linked credit debit uses the delivery's interaction ID and any DT charge is stored on the delivery row. The terminal delivery update and any refund commit together.

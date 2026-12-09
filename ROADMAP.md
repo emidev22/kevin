@@ -8,6 +8,10 @@ The campaign owner has prioritized making Kevin useful for managing characters f
 
 The sections below retain the broader roadmap and do not indicate priority by their section numbers. Cycles, missions and scheduling remain planned, but do not take precedence over character management for the current work. Exact sequencing within character management can be chosen based on dependencies and campaign-owner direction; unresolved rules and workflows still require a decision before implementation.
 
+The first downtime commands cover **Earn Income, Retraining, and Craft**. One DT is one day. Retraining defaults to 7 DT. GMs can override the cost on approval, and players apply completed changes in Foundry. Craft uses the catalog price in UPBs and player confirmation of prerequisites. Eligibility, materials and costs are candidates for campaign configuration.
+
+The first Earn Income workflow is self-service. Players select a trained Crafting, Performance or Lore skill from their imported statistics and spend DT for one block of work. Kevin rolls once for the block and records pay in the ledger. Automatic tasks use the active character's campaign level and its standard DC. Keep task level and payout level distinct. Future job selection can add custom DCs, level limits and GM-posted jobs. Automatic feat effects require a way to verify applicable feats. The current Foundry statistics export includes skill ranks and modifiers but has no feat list. See the [Earn Income rules](https://2e.aonsrd.com/actions/47-earn-income).
+
 ## Application boundaries
 
 - **Kevin** runs on Python and discord.py. PostgreSQL owns campaign identity, permissions, consent, cohorts, cycles, missions, GM assignments, signups, attendance, scheduling decisions, and character resource balances and transactions.
@@ -24,7 +28,7 @@ GM and non-GM registration paths worked in the live test, and cycle creation and
 
 Player approval activates membership and provisions a passwordless personal Foundry player account and folder for every player, including GMs. Users with a configured GM role are approved automatically on registration. GMs also have access to a separate GM account. External Discord authentication protects Foundry access. Character registration provisions a blank named actor in the player's folder and activates the linked Kevin character. The player edits the actor in Foundry and discusses the statblock directly with the GM. Keep one active Kevin character per player and preserve retired or deceased characters, actor links, and ledgers.
 
-Credits, downtime, and UPBs share one append-only ledger. Players can inspect, gain, and spend their own resources. Authorized GMs can adjust another player's resources using the same gain and spend commands with an optional comment. Credits and UPBs can transfer atomically between active characters. Keep direct downtime spending alongside the planned built-in and GM-defined activities. Keep UPBs solely in Kevin. Record mission associations on reward transactions when the mission model exists.
+Credits, downtime, and UPBs share one append-only ledger. Players can inspect, gain, and spend their own resources. Authorized GMs can adjust another player's resources using the same gain and spend commands with an optional comment. Credits and UPBs can transfer atomically between active characters. Direct downtime spending remains available alongside the built-in activities. GM-defined activities are planned. Keep UPBs solely in Kevin. Record mission associations on reward transactions when the mission model exists.
 
 ## 2. Build cycles, mission publication, and participation
 
@@ -50,7 +54,9 @@ A consent form is being prepared, potentially in Google Forms. The Foundry acces
 
 ## 5. Import character statistics and add Discord rolls
 
-Use Fluxgate's manual prepared-statistics JSON export to update the active Kevin character's cache. Import attributes, skills and Lore, saves, Perception, AC, and modifier breakdowns. Display basic character identity, class, level, and relevant statistics in Discord. Provide skill checks, saves, Perception checks, and generic rolls. Show the die, modifiers, and total. Use cached base modifiers and explicit situational modifiers. Populate skills from the export and keep Foundry authoritative for system calculations. The initial workflow uses manual export and import.
+Kevin accepts Fluxgate’s prepared statistics JSON through `/character import` and stores it for the active character after checking the linked actor ID. The snapshot includes attributes, skills and Lore, saves, Perception, AC and modifier breakdowns. `/roll check` uses the exported check modifier plus an optional net situational adjustment. It shows the export date and calculates a degree of success when a DC is supplied. `/roll d20` works without a snapshot. Foundry remains authoritative for system calculations.
+
+Character import and rolls were exercised in the development guild. Next, show the relevant cached stats in the text-based character view and decide the stale-data policy and workflow for manual skill bonus edits.
 
 Keep information screens text-based for now. A future presentation enhancement is to render compact character cards with a picture and statistics, styled with a CRT or hologram effect. The visual treatment and card-generation approach are not yet decided.
 
@@ -62,11 +68,9 @@ for equipment search and exact UUID lookup. Use the [AoN reference
 compendium](docs/compendium.md) for Discord rules lookup and optional source
 links, including when multiple Foundry variants share one reference page.
 
-Build Discord purchase selection on the Shop Catalog. Evaluate credit price,
-availability, and campaign exceptions before charging the ledger. Use the
-same Foundry UUID for reward grants, loot claims, and inventory delivery.
+`/buy` quotes listed equipment at the catalog price in credits per copy for characters at or above the item’s level. Players can specify an amount. Uncommon and rare items cost 1 DT per purchase regardless of amount. Confirmation charges the ledger and queues the exact item for Foundry delivery. Add location, event, special stock and approval rules after the initial purchase workflow is verified live. Use the same Foundry UUID for reward grants, loot claims, and inventory delivery.
 
-Anyone in the campaign server can use grant and remove for their own or another player's active character. Kevin persists and tracks delivery requests using stable operation IDs. Fluxgate applies queued changes from eligible Foundry browsers. For future economic workflows, reconcile associated resource transactions so a failed Foundry operation cannot silently consume payment. Defer equipment and investment workflows until needed and supported.
+Anyone in the campaign server can use grant and remove for their own or another player's active character. Kevin persists and tracks delivery requests using stable operation IDs. Fluxgate applies queued changes from eligible Foundry browsers. Confirmed failed purchases and crafting deliveries generate compensating ledger entries. Earn Income, Retraining, Craft, and Buy still need a live Discord acceptance pass. For Craft and Buy, also verify delivery and refunds against a disposable Foundry world.
 
 Use actual mission attendees as the initial eligible recipients for rewards and loot. Approval of the party report releases the base allowance. Settle GM-approved loot separately using the TIC compensation formula, with rounding still open.
 
@@ -81,7 +85,7 @@ Inspect the deployment and API before writing the client. Let players search cam
 - Scheduling recommendation scoring and notification or reminder policy.
 - Salary calculation and distribution.
 - Any future starting resource rule requires GM agreement. New characters start with zero credits, downtime, and UPBs.
-- UPB acquisition, transfer-specific rules, crafting, and conversion. Player-to-player UPB transfers are allowed.
+- UPB acquisition, transfer-specific rules, expanded crafting configuration, and conversion. Player-to-player UPB transfers are allowed.
 - Loot compensation rounding and equipment price conversion.
 - Mission report template and XWiki publication workflow.
 

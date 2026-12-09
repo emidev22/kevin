@@ -13,7 +13,7 @@ Kevin is the campaign orchestration service in the [TIC project hub](https://git
 
 ## Status
 
-Kevin currently provides player and character onboarding, cohort and character lookup, an initial cycle lifecycle and participation-interest workflow, retryable Foundry provisioning, and public character ledgers for credits, downtime, and UPBs. Players can queue and track Foundry grants and removals from Discord. The AoN reference compendium supports async search. The Foundry-backed Shop Catalog can import and look up equipment, descriptions, and images. Mission workflows, Cyclotron scheduling, cycle closure summaries and inactivity checks, Foundry stat imports, equipment purchases and sales, Discord compendium lookup, and Infosphere integration are planned work.
+Kevin provides onboarding, cohort and character lookup, cycle announcements and participation interest, Foundry provisioning, and public resource ledgers. Character commands support importing Foundry statistics, rolling checks, earning income, retraining, crafting, buying equipment, and tracking Foundry inventory deliveries. The Shop Catalog caches Foundry equipment and the AoN reference compendium supports async rules search. Mission workflows, Cyclotron scheduling, cycle closure summaries and inactivity checks, equipment sales and trades, Discord compendium lookup, and Infosphere integration are planned work.
 
 - [Roadmap and domain requirements](ROADMAP.md)
 - [Repository handoff and verification status](AGENTS.md)
@@ -86,9 +86,12 @@ Basic Discord commands:
 * `/info character` shows a player's active character details. Defaults to you.
 * `/info cohort` shows your cohort, or a named cohort with autocomplete suggestions.
 * `/status` is a shortcut for your `/info character` details.
+* `/character import` accepts the statistics JSON exported from your active character’s linked Foundry actor using Fluxgate. A successful import replaces the saved snapshot. Export and import again after changing your sheet.
+* `/roll check` suggests imported skills, Lore, saves and Perception. Enter an optional net situational adjustment or a DC to see the degree of success. `/roll d20` works without an imported character and accepts an optional modifier and DC.
 * Use `/inventory grant` and start typing an item name to choose a Shop Catalog entry. Use `/inventory remove` to choose by name from the target character's live Foundry inventory. Both commands default to your active character and accept an optional `comment` shown in Foundry operation history. Anyone in the campaign server can select another player. These commands leave character balances alone.
 * `/inventory deliveries` shows recent requests. Kevin retries Starforge handoff and refreshes delivery status. Fluxgate applies the queue automatically when the owner or a GM logs in, reconnects, or receives a new queued operation in an already-open Foundry browser. The Inventory tab has an Execute fallback and History.
 * Each grant or removal posts a queued receipt in the target character's Discord ledger. Kevin edits the same receipt after Starforge reports that the operation applied or failed.
+* `/buy item:<item>` previews an equipment purchase for your active character. Choose an item at or below your character’s level and optionally specify an `amount` and comment. Each copy costs the catalog price in credits. An uncommon or rare item costs 1 DT per purchase regardless of amount. Confirmation queues Foundry delivery, and a confirmed delivery failure refunds the purchase.
 
 The **Global Update Clock (GUC)** checks saved pending work every 90 seconds
 and pauses when the queue is empty. It retries unfinished player provisioning,
@@ -155,12 +158,18 @@ controls who can read ledger posts.
 
 Use `/credits`, `/dt`, and `/upb` with `balance`, `history`, `gain`, or
 `spend`. Credits and UPBs also offer `transfer`. GMs can set the optional
-`player` target. All changes accept an optional public comment.
+`player` target. Gain, spend, and transfer commands accept an optional public comment.
 
 Each resource group's `sync` command retries the active character's pending
 forum receipts across all three resources and refreshes the shared opening balance summary. For a
 transfer, retry each participant's ledger if both publications failed.
 Resource accounting works with Foundry offline.
+
+Use `/dt earn-income` with an imported trained Crafting, Performance or Lore skill and the number of days you want to work. Kevin rolls once for the requested work period and records the DT spent and credits earned in the ledger. A critical failure ends the work after the first day with no pay.
+
+Use `/retrain request` to propose a change for your active character. A GM uses `/retrain approve` with the player and request code shown in Discord. The default cost is 7 DT, and the GM can set a different cost on approval. Use `/retrain spend` to pay in installments and `/retrain status` to check progress. `/retrain cancel` closes the request and keeps any DT already spent in the ledger. After completing retraining, edit the character sheet in Foundry and reimport the statistics.
+
+Use `/craft item:<item> work_dt:<extra days>` to preview the material and downtime costs for each outcome without spending anything. Set `formula:True` if you have the formula. Press **Confirm craft** to attest to the required feats, tools, workshop and access. Kevin rolls once using your imported Crafting statistics, records the costs and queues the item for Foundry on success. Extra DT stops when it can no longer lower the material cost. A confirmed delivery failure refunds the DT and UPBs spent.
 
 ## License
 

@@ -79,11 +79,11 @@ on it in the campaign.
 
 ## Shop Catalog
 
-The **Shop Catalog** is Kevin's Foundry-backed equipment index for future buy
-commands. Use it for exact inventory items and use the [AoN reference
+The **Shop Catalog** is Kevin's Foundry-backed equipment index for `/buy`.
+Use it for exact inventory items and use the [AoN reference
 compendium](compendium.md) for rules lookup. The `foundry_compendium_items`
 table stores physical items from Foundry. Each row keeps
-the Foundry UUID, pack ID, name, type, level, raw price, description HTML,
+the Foundry UUID, pack ID, name, type, level, rarity, raw price, description HTML,
 image path, and last successful sync time. The separate
 `foundry_compendium_images` table stores the original image bytes and MIME
 type once per Foundry path. Foundry remains the authoritative item source.
@@ -99,11 +99,28 @@ uv run python -m src.shop_cli show ITEM_UUID
 ```
 
 Sync defaults to `sf2e.equipment`. Repeat `--pack PACK_ID` to refresh
-selected packs in one transaction. A failed refresh preserves the previous
-catalog. When an item disappears from a refreshed pack, it is delisted
+selected packs in one transaction. After upgrading Starforge and applying
+Kevin's purchase rarity migration, sync the catalog to populate rarity for
+existing items. Purchases require a known rarity. A failed refresh preserves
+the previous catalog. When an item disappears from a refreshed pack, it is delisted
 and retained by UUID. Search reads PostgreSQL and works while Foundry
 is offline. A missing source image is reported during sync. If its file was
 cached earlier, the previous copy remains available.
+
+### Character workflow acceptance
+
+Use a development Discord guild and disposable Foundry characters with imported
+statistics and known balances. Check the character's Discord ledger for debits
+and refunds and the linked actor for delivered items.
+
+| Try | Expected result |
+| --- | --- |
+| Run `/dt earn-income` for multiple days with a trained skill | One check sets the pay rate. The ledger shows days spent and any credits earned. A critical failure spends only one day. |
+| Request retraining, approve it as a GM, and spend in installments | The default is 7 DT and a GM can override it on approval. Only an approved request accepts spending. Completing it leaves the sheet edit to the player. |
+| Preview `/craft`, then confirm | The preview spends nothing. Confirmation records one roll and the stated costs for its outcome. Success delivers one item. A confirmed delivery failure refunds the actual DT and UPBs spent. |
+| Buy eight copies of an uncommon or rare consumable with `amount:8` | One confirmation debits eight unit prices in credits and 1 DT. The Foundry operation delivers eight copies. Repeating with a common item costs no DT. A confirmed delivery failure refunds the charges. |
+
+### Cached images
 
 To extract a cached image, use the item UUID and an output path with the
 appropriate extension:
