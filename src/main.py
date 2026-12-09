@@ -41,6 +41,7 @@ class KevinBot(commands.Bot):
             await queue_missing_player_setups(session)
 
         for extension in (
+            "src.views.discord.cogs.character_statistics",
             "src.views.discord.cogs.cohorts",
             "src.views.discord.cogs.cycles",
             "src.views.discord.cogs.registration",

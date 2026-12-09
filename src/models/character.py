@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 from uuid import UUID
 
 from sqlalchemy import BigInteger, CheckConstraint, DateTime, text
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped
 from sqlmodel import AutoString, Field, Index, Relationship
 
@@ -63,6 +64,7 @@ class Character(BaseTable, table=True):
     class_name: CharacterClass | None = Field(default=None, sa_type=AutoString)
     species: str | None = None
     foundry_actor_id: str | None = Field(default=None, unique=True)
+    foundry_statistics: dict | None = Field(default=None, sa_type=JSONB(none_as_null=True))
     foundry_folder_move_pending: bool = False
     foundry_folder_move_attempt_at: datetime | None = Field(default=None, sa_type=DateTime(timezone=True))
     foundry_folder_move_error: str | None = None

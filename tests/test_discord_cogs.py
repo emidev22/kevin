@@ -38,6 +38,7 @@ async def test_command_extensions_register_cogs_and_groups() -> None:
     bot = commands.Bot(command_prefix="!", intents=discord.Intents.none())
     try:
         for extension in (
+            "src.views.discord.cogs.character_statistics",
             "src.views.discord.cogs.cohorts",
             "src.views.discord.cogs.registration",
             "src.views.discord.cogs.resources",
@@ -50,6 +51,8 @@ async def test_command_extensions_register_cogs_and_groups() -> None:
             await bot.load_extension(extension)
 
         command_names = {command.name for command in bot.tree.get_commands()}
+        assert {command.name for command in bot.tree.get_command("character").commands} == {"import"}
+        assert {command.name for command in bot.tree.get_command("roll").commands} == {"check", "d20"}
         assert bot.get_cog("GlobalUpdateClockCog") is not None
         registration_group = bot.tree.get_command("register")
         info_group = bot.tree.get_command("info")
@@ -70,7 +73,7 @@ async def test_command_extensions_register_cogs_and_groups() -> None:
             assert isinstance(group, app_commands.Group)
             expected = {"balance", "history", "spend", "gain", "sync"}
             assert {command.name for command in group.commands} == (
-                expected if name == "dt" else expected | {"transfer"}
+                expected | ({"earn-income"} if name == "dt" else {"transfer"})
             )
             assert not group.get_command("spend").parameters[1].required
         assert isinstance(registration_group, app_commands.Group)

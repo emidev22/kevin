@@ -7,7 +7,8 @@ from typing import TYPE_CHECKING
 import discord
 from discord import app_commands
 
-from src.application import ledger
+from src.application import character_statistics, earn_income, ledger
+from src.config import settings
 from src.database import async_session_maker
 from src.models.transaction import ResourceType, TransactionType
 from src.utils import log
@@ -123,7 +124,57 @@ def resource_group(name: str, resource: ResourceType) -> app_commands.Group:
     ) -> None:
         await change(interaction, TransactionType.GAIN, amount, comment, player)
 
-    if resource is not ResourceType.DOWNTIME:
+    if resource is ResourceType.DOWNTIME:
+
+        async def income_skills(interaction: discord.Interaction, current: str) -> list[app_commands.Choice[str]]:
+            if not interaction.guild_id or interaction.guild_id != settings.DISCORD_GUILD_ID:
+                return []
+            try:
+                async with async_session_maker() as session:
+                    export = await character_statistics.get_statistics(session, interaction.user.id)
+            except character_statistics.StatisticsError, ledger.LedgerError:
+                return []
+            term = current.strip().casefold()
+            return [
+                app_commands.Choice(name=skill.label[:100], value=key)
+                for key, skill in earn_income.eligible_skills(export).items()
+                if 0 < len(key) <= 100 and term in skill.label.casefold()
+            ][:25]
+
+        @group.command(name="earn-income", description="Spend downtime to earn credits with a trained skill.")
+        @app_commands.autocomplete(skill=income_skills)
+        @app_commands.describe(days="Number of downtime days to work", skill="Crafting, Performance, or Lore")
+        async def earn(interaction: discord.Interaction, skill: str, days: Amount = 1) -> None:
+            await interaction.response.defer()
+            try:
+                async with async_session_maker() as session:
+                    outcome = await earn_income.work(
+                        session,
+                        discord_id=interaction.user.id,
+                        guild_id=interaction.guild_id,
+                        interaction_id=interaction.id,
+                        skill_key=skill,
+                        days=days,
+                    )
+            except (character_statistics.StatisticsError, ledger.LedgerError) as exc:
+                await interaction.followup.send(str(exc))
+                return
+            if outcome is None:
+                await interaction.followup.send("This Earn Income check was already recorded.")
+                return
+            task, result = outcome
+            interaction.client.dispatch("campaign_work_added")
+            message = (
+                f"**{result.degree}** on a level {task.level} task "
+                f"(d20 {result.die}, total {result.total:g} vs DC {task.dc}).\n"
+                f"Spent **{result.days_worked} DT** and earned **{result.credits:,} credits** "
+                f"({result.daily_pay:,} per day)."
+            )
+            if isinstance(interaction.user, discord.Member):
+                message += "\n" + await publish(interaction, interaction.user)
+            await interaction.followup.send(message)
+
+    else:
 
         @group.command(description="Transfer resources to another player. Comments are public.")
         async def transfer(
