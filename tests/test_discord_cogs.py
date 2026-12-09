@@ -42,6 +42,7 @@ async def test_command_extensions_register_cogs_and_groups() -> None:
             "src.views.discord.cogs.cohorts",
             "src.views.discord.cogs.registration",
             "src.views.discord.cogs.resources",
+            "src.views.discord.cogs.retraining",
             "src.views.discord.cogs.inventory",
             "src.views.discord.cogs.update_clock",
             "src.views.discord.cogs.health",

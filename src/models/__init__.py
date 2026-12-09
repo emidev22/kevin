@@ -9,6 +9,7 @@ from src.models.foundry_compendium import FoundryCompendiumImage, FoundryCompend
 from src.models.inventory_delivery import InventoryDelivery
 from src.models.player import Player
 from src.models.registration import Registration
+from src.models.retraining import RetrainingProject
 from src.models.skills import CharacterSkill, ProficiencyRank, SkillType
 from src.models.transaction import LedgerTransaction, TransactionType
 
@@ -31,6 +32,7 @@ __all__ = [
     "Player",
     "ProficiencyRank",
     "Registration",
+    "RetrainingProject",
     "SkillType",
     "TransactionType",
 ]
