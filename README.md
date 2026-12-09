@@ -87,11 +87,14 @@ Basic Discord commands:
 * `/info cohort` shows your cohort, or a named cohort with autocomplete suggestions.
 * `/status` is a shortcut for your `/info character` details.
 * `/character import` accepts the statistics JSON exported from your active character’s linked Foundry actor using Fluxgate. A successful import replaces the saved snapshot. Export and import again after changing your sheet.
+* `/character skills` shows imported skill and Lore proficiencies, totals, and modifier details. Use the buttons to navigate longer lists.
 * `/roll check` suggests imported skills, Lore, saves and Perception. Enter an optional net situational adjustment or a DC to see the degree of success. `/roll d20` works without an imported character and accepts an optional modifier and DC.
 * Use `/inventory grant` and start typing an item name to choose a Shop Catalog entry. Use `/inventory remove` to choose by name from the target character's live Foundry inventory. Both commands default to your active character and accept an optional `comment` shown in Foundry operation history. Anyone in the campaign server can select another player. These commands leave character balances alone.
 * `/inventory deliveries` shows recent requests. Kevin retries Starforge handoff and refreshes delivery status. Fluxgate applies the queue automatically when the owner or a GM logs in, reconnects, or receives a new queued operation in an already-open Foundry browser. The Inventory tab has an Execute fallback and History.
 * Each grant or removal posts a queued receipt in the target character's Discord ledger. Kevin edits the same receipt after Starforge reports that the operation applied or failed.
 * `/buy item:<item>` previews an equipment purchase for your active character. Choose an item at or below your character’s level and optionally specify an `amount` and comment. Each copy costs the catalog price in credits. An uncommon or rare item costs 1 DT per purchase regardless of amount. Confirmation queues Foundry delivery, and a confirmed delivery failure refunds the purchase.
+
+Kevin attempts to hand purchased and successfully crafted items to Starforge immediately after confirmation. Foundry applies queued operations in an eligible browser session. The Global Update Clock retries handoff and refreshes delivery status; the Discord receipt can take up to a background cycle to show the result.
 
 The **Global Update Clock (GUC)** checks saved pending work every 90 seconds
 and pauses when the queue is empty. It retries unfinished player provisioning,
@@ -137,22 +140,54 @@ CONFIRM=drop make migrate-clean       # Reset Compose volumes and regenerate/app
 ## Verification
 
 ```bash
-# Run Ruff linting and import formatting
-uv run ruff check --fix
-uv run ruff format
+# Check lint and formatting
+uv run ruff check .
+uv run ruff format --check .
+
+# Check Python types, including warnings
+make typecheck
 
 # Run all tests
 make test
 ```
+
+`uv sync` installs the pinned BasedPyright development dependency. Its configuration
+in `pyproject.toml` checks `src` with Python 3.14 and standard diagnostics. The
+current source baseline is zero errors and warnings. Tests and Alembic migrations
+are outside this type-checking scope. Run `make typecheck` after code changes and
+resolve new findings before committing. The check fails on warnings as well as errors.
+
+SQLModel exposes ordinary Python types on instances and SQLAlchemy expressions
+on mapped classes. Use `sqlmodel.col()` when a query needs a column expression
+such as `.desc()`, `.is_()`, or a typed join. Existing `Mapped` annotations cover
+relationships. A few specific Pyright ignores handle SQLModel table metadata and
+Discord autocomplete signatures. Keep any new exceptions limited to the affected
+line and diagnostic. Import-cycle diagnostics are disabled for the existing model
+and integration imports. The editor's BasedPyright extension uses the same project
+configuration and the Python interpreter in `.venv`.
 
 ### Character ledger forum
 
 Set `DISCORD_LEDGER_FORUM_ID` to the public ledger forum in the campaign
 guild. Give Kevin permission to view the forum, create posts, read message
 history, send messages in threads, and manage threads. Character registration opens
-one post and adds the owner as a thread member. An active character's ledger works while Foundry is offline.
-A GM can rerun setup with `/register retry member:<player> character:True`. Forum visibility
-controls who can read ledger posts.
+one post titled with the character's name and adds the owner as a thread member. The Global Update Clock also
+creates missing posts for existing characters and retries interrupted setup.
+`/status` and `/info character` link to the ledger. Forum visibility controls
+who can read ledger posts. The ledger works while Foundry is offline.
+
+The opening message shows credits, DT, and UPBs. Each transaction adds a reply
+with its signed amount, author, timestamp, and any comment. Direct resource
+commands attempt publication immediately. Other transactions and failed sends
+are picked up by the Global Update Clock.
+
+| Try in the development guild | Expected result |
+| --- | --- |
+| Register a character and open the ledger link | One forum post appears, the owner is added, and all three balances are zero. |
+| Run `/credits gain amount:25 comment:Ledger check`, then `/credits spend amount:5` | The same thread gets a +25 and a −5 receipt. The opening credit balance becomes 20. |
+| Run `/credits sync` twice | The balance remains 20 and neither receipt is duplicated. |
+| Transfer credits between active characters | The sender and recipient each get a receipt in their own character's thread, and both balances update. |
+| Re-enable posting after a Discord permission failure in the development forum | The saved transaction is published on a subsequent update cycle. The balance changes only once. |
 
 ### Resource commands
 
@@ -168,6 +203,16 @@ Resource accounting works with Foundry offline.
 Use `/dt earn-income` with an imported trained Crafting, Performance or Lore skill and the number of days you want to work. Kevin rolls once for the requested work period and records the DT spent and credits earned in the ledger. A critical failure ends the work after the first day with no pay.
 
 Use `/retrain request` to propose a change for your active character. A GM uses `/retrain approve` with the player and request code shown in Discord. The default cost is 7 DT, and the GM can set a different cost on approval. Use `/retrain spend` to pay in installments and `/retrain status` to check progress. `/retrain cancel` closes the request and keeps any DT already spent in the ledger. After completing retraining, edit the character sheet in Foundry and reimport the statistics.
+
+Player applications and retraining requests have GM-only approval buttons. Configure
+`DISCORD_APPROVAL_CHANNEL_ID` as a GM channel where Kevin can create and send
+messages in a shared **Approvals** thread. Notifications link to the original
+request and include the same approval button. Retraining buttons approve the
+default 7 DT cost. GMs can use `/retrain approve` to set a different cost.
+If notification posting fails, Kevin reports it on the request and the original
+button remains available. Failed approval notifications are not currently retried
+automatically. Approval buttons continue to work after a bot restart. Approving a
+player application queues Foundry provisioning through the Global Update Clock.
 
 Use `/craft item:<item> work_dt:<extra days>` to preview the material and downtime costs for each outcome without spending anything. Set `formula:True` if you have the formula. Press **Confirm craft** to attest to the required feats, tools, workshop and access. Kevin rolls once using your imported Crafting statistics, records the costs and queues the item for Foundry on success. Extra DT stops when it can no longer lower the material cost. A confirmed delivery failure refunds the DT and UPBs spent.
 
