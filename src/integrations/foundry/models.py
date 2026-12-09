@@ -145,6 +145,7 @@ class Item(BaseModel):
     type: str
     quantity: int | None = None
     level: int | None = None
+    rarity: str | None = None
     price: dict | None = None
     img: str | None = None
     description: str | None = None

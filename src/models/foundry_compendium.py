@@ -18,6 +18,7 @@ class FoundryCompendiumItem(SQLModel, table=True):
     name: str = Field(sa_type=Text)
     item_type: str = Field(sa_type=Text)
     level: int | None = None
+    rarity: str | None = None
     price: dict[str, Any] | None = Field(default=None, sa_type=JSONB(none_as_null=True))
     img: str | None = Field(default=None, sa_type=Text)
     description: str | None = Field(default=None, sa_type=Text)

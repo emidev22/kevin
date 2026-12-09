@@ -43,6 +43,7 @@ async def test_command_extensions_register_cogs_and_groups() -> None:
             "src.views.discord.cogs.cohorts",
             "src.views.discord.cogs.registration",
             "src.views.discord.cogs.resources",
+            "src.views.discord.cogs.shopping",
             "src.views.discord.cogs.retraining",
             "src.views.discord.cogs.inventory",
             "src.views.discord.cogs.update_clock",
@@ -53,6 +54,11 @@ async def test_command_extensions_register_cogs_and_groups() -> None:
             await bot.load_extension(extension)
 
         command_names = {command.name for command in bot.tree.get_commands()}
+        assert {parameter.name for parameter in bot.tree.get_command("buy").parameters} == {
+            "item",
+            "amount",
+            "comment",
+        }
         assert {parameter.name for parameter in bot.tree.get_command("craft").parameters} == {
             "item",
             "work_dt",

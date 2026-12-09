@@ -47,6 +47,7 @@ class KevinBot(commands.Bot):
             "src.views.discord.cogs.cycles",
             "src.views.discord.cogs.registration",
             "src.views.discord.cogs.resources",
+            "src.views.discord.cogs.shopping",
             "src.views.discord.cogs.retraining",
             "src.views.discord.cogs.inventory",
             "src.views.discord.cogs.update_clock",

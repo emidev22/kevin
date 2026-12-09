@@ -138,6 +138,7 @@ async def sync_packs(
                             "name": item.name,
                             "item_type": item.type,
                             "level": item.level,
+                            "rarity": item.rarity,
                             "price": item.price,
                             "img": item.img,
                             "description": item.description,

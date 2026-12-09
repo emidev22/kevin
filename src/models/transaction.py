@@ -28,6 +28,7 @@ class TransactionType(enum.StrEnum):
 
     GAIN = "gain"
     SPEND = "spend"
+    PURCHASE = "purchase"
     SALARY = "salary"  # Monthly cycle salary
     LOOT = "loot"  # Mission loot payout
     TRANSFER = "transfer"  # Player-to-player transfer (+/-)

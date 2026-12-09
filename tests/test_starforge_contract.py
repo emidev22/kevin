@@ -57,6 +57,35 @@ async def test_starforge_provisioning_contract():
 
 
 @pytest.mark.asyncio
+async def test_starforge_compendium_rarity_contract():
+    app_module = pytest.importorskip("kevin_foundry_api.app", exc_type=ModuleNotFoundError)
+    pack_id = "sf2e.equipment"
+
+    class FoundryEquipment:
+        async def world(self):
+            return {"packs": [{"id": pack_id, "label": "Equipment", "type": "Item"}]}
+
+        async def documents(self, kind, action, **operation):
+            assert (kind, action, operation["pack"], operation["index"]) == ("Item", "get", pack_id, True)
+            assert "system.traits.rarity" in operation["indexFields"]
+            return [
+                {
+                    "_id": "0000000000000001",
+                    "name": "Toolkit",
+                    "type": "equipment",
+                    "system": {"traits": {"rarity": "uncommon"}, "price": {"value": {"sp": 20}}},
+                }
+            ]
+
+    middleware = app_module.create_app()
+    middleware.state.api_key = "test-key"
+    middleware.state.transport = FoundryEquipment()
+    async with FoundryClient("http://tongs.test", "test-key", transport=httpx.ASGITransport(app=middleware)) as client:
+        (item,) = await client.compendiums.index(pack_id)
+        assert (item.name, item.rarity) == ("Toolkit", "uncommon")
+
+
+@pytest.mark.asyncio
 async def test_starforge_compendium_image_contract():
     app_module = pytest.importorskip("kevin_foundry_api.app", exc_type=ModuleNotFoundError)
     middleware = app_module.create_app()
