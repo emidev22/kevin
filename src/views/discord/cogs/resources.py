@@ -13,6 +13,7 @@ from src.database import async_session_maker
 from src.models.transaction import ResourceType, TransactionType
 from src.utils import log
 from src.views.discord.character_ledgers import publish_character_ledger, receipt
+from src.views.discord.cogs.retraining import request_retraining
 from src.views.discord.permissions import roles
 
 if TYPE_CHECKING:
@@ -125,6 +126,10 @@ def resource_group(name: str, resource: ResourceType) -> app_commands.Group:
         await change(interaction, TransactionType.GAIN, amount, comment, player)
 
     if resource is ResourceType.DOWNTIME:
+
+        @group.command(name="retrain", description="Request retraining for GM approval.")
+        async def retrain(interaction: discord.Interaction, change: app_commands.Range[str, 1, 300]) -> None:
+            await request_retraining(interaction, change)
 
         async def income_skills(interaction: discord.Interaction, current: str) -> list[app_commands.Choice[str]]:
             if not interaction.guild_id or interaction.guild_id != settings.DISCORD_GUILD_ID:

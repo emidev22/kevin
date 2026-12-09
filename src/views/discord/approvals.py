@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import re
 from typing import TYPE_CHECKING
 from uuid import UUID
 
@@ -17,16 +18,80 @@ from src.utils import log
 from src.views.discord.permissions import roles
 
 if TYPE_CHECKING:
-    import re
-
     from discord.ext import commands
 
 _thread_lock = asyncio.Lock()
+_MESSAGE_LINK = re.compile(r"https://(?:canary\.|ptb\.)?discord(?:app)?\.com/channels/(\d+)/(\d+)/(\d+)")
+
+
+async def update_request_message(
+    interaction: discord.Interaction,
+    status: str,
+    *,
+    owner: int | None = None,
+    request_id: UUID | None = None,
+    channel_id: int | None = None,
+    message_id: int | None = None,
+) -> None:
+    """Update the original request when approval is clicked on either message."""
+    message = interaction.message
+    if message is None and (channel_id is None or message_id is None):
+        return
+    match = _MESSAGE_LINK.search(message.content) if message is not None else None
+    try:
+        if match or (channel_id is not None and message_id is not None):
+            if match:
+                guild_id, channel_id, message_id = map(int, match.groups())
+            else:
+                guild_id = interaction.guild_id
+            if (
+                interaction.guild is None
+                or interaction.guild.id != guild_id
+                or channel_id is None
+                or message_id is None
+            ):
+                return
+            channel = interaction.guild.get_channel_or_thread(channel_id) or await interaction.guild.fetch_channel(
+                channel_id
+            )
+            if not isinstance(channel, (discord.TextChannel, discord.Thread)):
+                return
+            original = await channel.fetch_message(message_id)
+            content = original.content.split("\nAwaiting GM approval.")[0].replace("**Pending**", "**Approved**")
+            await original.edit(
+                content=f"{content}\n{status}",
+                view=None,
+                allowed_mentions=discord.AllowedMentions.none(),
+            )
+        else:
+            assert message is not None
+            original = message
+            content = message.content.split("\nAwaiting GM approval.")[0].replace("**Pending**", "**Approved**")
+            await message.edit(
+                content=f"{content}\n{status}",
+                view=None,
+                allowed_mentions=discord.AllowedMentions.none(),
+            )
+        if match and message is not None:
+            await message.edit(
+                content=f"{message.content}\n{status}", view=None, allowed_mentions=discord.AllowedMentions.none()
+            )
+        if owner is not None and request_id is not None:
+            view = discord.ui.View(timeout=None)
+            view.add_item(RetrainingPaymentButton(owner, request_id))
+            await original.channel.send(
+                f"<@{owner}> Your retraining request was approved. "
+                "Spend the DT using this button or record it manually with `/dt spend`.",
+                view=view,
+                allowed_mentions=discord.AllowedMentions(everyone=False, roles=False, users=True),
+            )
+    except discord.HTTPException as exc:
+        log.warning("Approval message update failed ({})", exc.status)
 
 
 class ApprovalButton(
     discord.ui.DynamicItem[discord.ui.Button],
-    template=r"approval:(?P<kind>retrain|player):(?P<owner>[0-9]+):(?P<request>[0-9a-f]{32})",
+    template=r"approval:(?P<kind>retraincost|retrain|player):(?P<owner>[0-9]+):(?P<request>[0-9a-f]{32})",
 ):
     """Reconstruct a request-specific approval button after a bot restart."""
 
@@ -36,8 +101,8 @@ class ApprovalButton(
         self.request_id = request_id
         super().__init__(
             discord.ui.Button(
-                label="Approve",
-                style=discord.ButtonStyle.success,
+                label="Set cost and approve" if kind == "retraincost" else "Approve",
+                style=discord.ButtonStyle.secondary if kind == "retraincost" else discord.ButtonStyle.success,
                 custom_id=f"approval:{kind}:{owner}:{request_id.hex}",
             )
         )
@@ -54,7 +119,11 @@ class ApprovalButton(
         if not campaign_access.can_review(interaction.guild_id, roles(interaction.user)):
             await interaction.response.send_message("GM access required.")
             return
+        if self.kind == "retraincost":
+            await interaction.response.send_modal(RetrainingApprovalModal(self.owner, self.request_id))
+            return
         await interaction.response.defer()
+        approved = False
         try:
             async with async_session_maker() as session:
                 if self.kind == "retrain":
@@ -65,8 +134,10 @@ class ApprovalButton(
                         player_id=self.owner,
                         request_code=self.request_id.hex,
                         cost=retraining.DEFAULT_COST,
+                        reviewer_id=interaction.user.id,
                     )
                     message = f"Retraining approved for <@{self.owner}> at {project.days_required} DT."
+                    approved = True
                 else:
                     message = await onboarding.review(
                         session,
@@ -79,8 +150,114 @@ class ApprovalButton(
                     )
         except ledger.LedgerError as exc:
             message = str(exc)
-        if message == "Application approved.":
+        else:
+            if self.kind == "retrain" or message == "Application approved.":
+                await update_request_message(
+                    interaction,
+                    message,
+                    owner=self.owner if self.kind == "retrain" else None,
+                    request_id=self.request_id if self.kind == "retrain" else None,
+                )
+        if approved or message == "Application approved.":
             interaction.client.dispatch("campaign_work_added")
+        await interaction.followup.send(message, allowed_mentions=discord.AllowedMentions.none())
+
+
+class RetrainingPaymentButton(
+    discord.ui.DynamicItem[discord.ui.Button],
+    template=r"retrainpay:(?P<owner>[0-9]+):(?P<request>[0-9a-f]{32})",
+):
+    """Spend the remaining approved retraining cost once for its owner."""
+
+    def __init__(self, owner: int, request_id: UUID) -> None:
+        self.owner = owner
+        self.request_id = request_id
+        super().__init__(
+            discord.ui.Button(
+                label="Spend retraining DT",
+                style=discord.ButtonStyle.primary,
+                custom_id=f"retrainpay:{owner}:{request_id.hex}",
+            )
+        )
+
+    @classmethod
+    async def from_custom_id(
+        cls, interaction: discord.Interaction, item: discord.ui.Item, match: re.Match[str]
+    ) -> RetrainingPaymentButton:
+        """Restore the payment target after a restart."""
+        return cls(int(match["owner"]), UUID(hex=match["request"]))
+
+    async def callback(self, interaction: discord.Interaction) -> None:
+        """Charge only the request owner and record the result in the ledger."""
+        if interaction.guild_id != settings.DISCORD_GUILD_ID or interaction.user.id != self.owner:
+            await interaction.response.send_message("Only the requesting player can spend this DT.")
+            return
+        await interaction.response.defer()
+        try:
+            async with async_session_maker() as session:
+                project = await retraining.spend(
+                    session, discord_id=self.owner, days=None, interaction_id=interaction.id, project_id=self.request_id
+                )
+        except ledger.LedgerError as exc:
+            await interaction.followup.send(str(exc))
+            return
+        if project is None:
+            await interaction.followup.send("This retraining payment was already recorded.")
+            return
+        interaction.client.dispatch("campaign_work_added")
+        if interaction.message is not None:
+            try:
+                await interaction.message.edit(view=None)
+            except discord.HTTPException as exc:
+                log.warning("Retraining payment button update failed ({})", exc.status)
+        await interaction.followup.send("Retraining DT recorded. Apply the approved change in Foundry.")
+
+
+class RetrainingApprovalModal(discord.ui.Modal, title="Approve retraining"):
+    """Collect an alternative DT cost for a specific retraining request."""
+
+    cost = discord.ui.TextInput(label="DT cost", default=str(retraining.DEFAULT_COST), max_length=10)
+
+    def __init__(self, owner: int, request_id: UUID) -> None:
+        super().__init__(timeout=300)
+        self.owner = owner
+        self.request_id = request_id
+
+    async def on_submit(self, interaction: discord.Interaction) -> None:
+        """Approve the request with the GM's selected cost."""
+        if not campaign_access.can_review(interaction.guild_id, roles(interaction.user)):
+            await interaction.response.send_message("GM access required.")
+            return
+        try:
+            cost = int(self.cost.value)
+        except ValueError:
+            await interaction.response.send_message("Enter a positive whole number for the DT cost.")
+            return
+        await interaction.response.defer()
+        try:
+            async with async_session_maker() as session:
+                project = await retraining.review(
+                    session,
+                    guild_id=interaction.guild_id,
+                    role_ids=roles(interaction.user),
+                    player_id=self.owner,
+                    request_code=self.request_id.hex,
+                    cost=cost,
+                    reviewer_id=interaction.user.id,
+                )
+        except ledger.LedgerError as exc:
+            await interaction.followup.send(str(exc))
+            return
+        interaction.client.dispatch("campaign_work_added")
+        message = f"Retraining approved for <@{self.owner}> at {project.days_required} DT."
+        await update_request_message(
+            interaction,
+            message,
+            owner=self.owner,
+            request_id=self.request_id,
+            channel_id=project.request_channel_id,
+            message_id=project.request_message_id,
+        )
         await interaction.followup.send(message, allowed_mentions=discord.AllowedMentions.none())
 
 
@@ -88,6 +265,8 @@ def approval_view(kind: str, owner: int, request_id: UUID) -> discord.ui.View:
     """Build a persistent approval view for either request message."""
     view = discord.ui.View(timeout=None)
     view.add_item(ApprovalButton(kind, owner, request_id))
+    if kind == "retrain":
+        view.add_item(ApprovalButton("retraincost", owner, request_id))
     return view
 
 
@@ -101,7 +280,8 @@ async def notify_gms(
         channel = interaction.guild.get_channel(
             settings.DISCORD_APPROVAL_CHANNEL_ID
         ) or await interaction.guild.fetch_channel(settings.DISCORD_APPROVAL_CHANNEL_ID)
-        if not isinstance(channel, discord.TextChannel):
+        if not isinstance(channel, (discord.TextChannel, discord.ForumChannel)):
+            log.warning("Approval channel must be a Discord text or forum channel")
             return False
         async with _thread_lock:
             thread = next((item for item in channel.threads if item.name == "Approvals"), None)
@@ -111,9 +291,18 @@ async def notify_gms(
                         thread = await archived.edit(archived=False)
                         break
             if thread is None:
-                thread = await channel.create_thread(
-                    name="Approvals", type=discord.ChannelType.public_thread, reason="Campaign approval requests"
-                )
+                if isinstance(channel, discord.ForumChannel):
+                    post = await channel.create_thread(
+                        name="Approvals",
+                        content="GM approval requests are posted here.",
+                        reason="Campaign approval requests",
+                        allowed_mentions=discord.AllowedMentions.none(),
+                    )
+                    thread = post.thread
+                else:
+                    thread = await channel.create_thread(
+                        name="Approvals", type=discord.ChannelType.public_thread, reason="Campaign approval requests"
+                    )
         await thread.send(
             f"**{detail}** · <@{interaction.user.id}>\n{request_message.jump_url}",
             view=approval_view(kind, interaction.user.id, request_id),
@@ -142,4 +331,4 @@ async def pending_application_id(discord_id: int) -> UUID | None:
 
 async def setup(bot: commands.Bot) -> None:
     """Register persistent approval buttons."""
-    bot.add_dynamic_items(ApprovalButton)
+    bot.add_dynamic_items(ApprovalButton, RetrainingPaymentButton)

@@ -34,6 +34,7 @@ class TransactionType(enum.StrEnum):
     TRANSFER = "transfer"  # Player-to-player transfer (+/-)
     DOWNTIME = "downtime"  # Spent during downtime
     MANUAL = "manual"  # GM manual adjustment
+    ACTIVITY = "activity"  # Nonfinancial campaign activity
 
 
 class LedgerTransaction(BaseTable, table=True):

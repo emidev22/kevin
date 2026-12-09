@@ -15,7 +15,8 @@ from src.database import async_session_maker
 from src.models.character import Character
 from src.models.inventory_delivery import InventoryDelivery
 from src.models.player import Player
-from src.models.transaction import LedgerTransaction, ResourceType
+from src.models.retraining import RetrainingProject
+from src.models.transaction import LedgerTransaction, ResourceType, TransactionType
 from src.services.player_service import PlayerService
 from src.utils import log
 from src.views.discord import forum_threads
@@ -149,8 +150,13 @@ async def ensure_character_ledger(member: discord.Member) -> discord.Thread | No
 def receipt(entry: LedgerTransaction) -> str:
     """Show the signed delta, author, and optional public comment."""
     description = discord.utils.escape_markdown(entry.description[:250])
+    amount = (
+        ""
+        if entry.transaction_type == TransactionType.ACTIVITY
+        else f"**{entry.amount:+,} {RESOURCE_LABELS[entry.resource]}** · "
+    )
     message = (
-        f"**{entry.amount:+,} {RESOURCE_LABELS[entry.resource]}** · {description} · <@{entry.authorizer_discord_id}>"
+        f"{amount}{description} · <@{entry.authorizer_discord_id}>"
         f" · {discord.utils.format_dt(entry.created_at, style='f')}"
     )
     if entry.user_notes:
@@ -202,7 +208,20 @@ async def publish_resource_receipts(
             message = await thread.send(embed=embed, allowed_mentions=discord.AllowedMentions.none())
             message_id = message.id
         entry.ledger_message_id = message_id
-    await forum_threads.edit(thread, content=balance_summary(character))
+    requests = (
+        await session.exec(
+            select(RetrainingProject)
+            .where(RetrainingProject.character_id == character.id, RetrainingProject.status == "pending")
+            .order_by(col(RetrainingProject.created_at))
+        )
+    ).all()
+    content = balance_summary(character)
+    if requests:
+        content += "\n\n**Pending approval**\n" + "\n".join(
+            f"• Retraining · {discord.utils.escape_mentions(discord.utils.escape_markdown(project.change[:300]))}"
+            for project in requests
+        )
+    await forum_threads.edit(thread, content=content)
     return thread
 
 

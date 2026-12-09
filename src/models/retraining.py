@@ -2,12 +2,12 @@
 
 from uuid import UUID
 
-from sqlalchemy import CheckConstraint, Index, text
+from sqlalchemy import BigInteger, CheckConstraint, Index, text
 from sqlmodel import Field
 
 from src.models.base import BaseTable
 
-OPEN_RETRAINING = "status IN ('pending', 'approved')"
+OPEN_RETRAINING = "status = 'pending'"
 
 
 class RetrainingProject(BaseTable, table=True):
@@ -24,3 +24,5 @@ class RetrainingProject(BaseTable, table=True):
     days_required: int
     days_spent: int = 0
     status: str = "pending"
+    request_channel_id: int | None = Field(default=None, sa_type=BigInteger)
+    request_message_id: int | None = Field(default=None, sa_type=BigInteger)

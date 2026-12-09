@@ -11,7 +11,7 @@ import pytest
 
 from src.models.character import Character
 from src.models.cohort import Cohort
-from src.models.transaction import ResourceType
+from src.models.transaction import LedgerTransaction, ResourceType, TransactionType
 from src.views.discord import character_ledgers as ledgers
 from src.views.discord.cogs import info, registration, resources, status
 
@@ -94,7 +94,7 @@ async def test_registration_creates_one_ledger_and_gain_updates_it(ledger_enviro
     not_recorded = MagicMock(first=lambda: None)
     pending = MagicMock(all=lambda: env.entries)
     complete = MagicMock(all=lambda: [])
-    env.session.exec = AsyncMock(side_effect=[not_recorded, pending, complete])
+    env.session.exec = AsyncMock(side_effect=[not_recorded, pending, complete, complete, complete])
     group = resources.resource_group("credits", ResourceType.CREDITS)
     await group.get_command("gain").callback(interaction, 25, "Ledger check")
     assert env.character.credits == 25
@@ -142,7 +142,9 @@ async def test_retry_provisions_ledger_without_any_transactions(ledger_environme
     if existing:
         env.starter.embeds = [ledgers.ledger_marker(env.character.id)]
         env.guild.active_threads.return_value.append(env.thread)
-    env.session.exec = AsyncMock(side_effect=[MagicMock(first=lambda: None), MagicMock(all=lambda: [])])
+    env.session.exec = AsyncMock(
+        side_effect=[MagicMock(first=lambda: None), MagicMock(all=lambda: []), MagicMock(all=lambda: [])]
+    )
 
     await ledgers.retry_character_ledger(env.guild, 7, env.character.id, env.member.id, datetime.now(UTC))
 
@@ -161,7 +163,9 @@ async def test_retry_recovers_sent_receipt_without_another_post(ledger_environme
     env.character.ledger_thread_id = env.thread.id
     entry_id = uuid4()
     entry = SimpleNamespace(id=entry_id, ledger_message_id=None, created_at=datetime.now(UTC))
-    env.session.exec = AsyncMock(side_effect=[MagicMock(first=lambda: entry_id), MagicMock(all=lambda: [entry])])
+    env.session.exec = AsyncMock(
+        side_effect=[MagicMock(first=lambda: entry_id), MagicMock(all=lambda: [entry]), MagicMock(all=lambda: [])]
+    )
     embed = discord.Embed().set_footer(text=f"Ledger receipt {entry.id}")
     existing = SimpleNamespace(id=8, author=SimpleNamespace(id=7), embeds=[embed])
     env.thread.history.side_effect = lambda **_: messages(existing)
@@ -171,3 +175,27 @@ async def test_retry_recovers_sent_receipt_without_another_post(ledger_environme
     assert entry.ledger_message_id == existing.id
     env.thread.send.assert_not_awaited()
     env.starter.edit.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_pending_retraining_appears_in_ledger_with_activity_receipt(ledger_environment):
+    env = ledger_environment
+    entry = LedgerTransaction(
+        character_id=env.character.id,
+        resource=ResourceType.DOWNTIME,
+        amount=0,
+        transaction_type=TransactionType.ACTIVITY,
+        description="Retraining requested",
+        user_notes="Change a feat",
+        authorizer_discord_id=env.member.id,
+    )
+    project = SimpleNamespace(change="Change a feat")
+    env.session.exec = AsyncMock(side_effect=[MagicMock(all=lambda: [entry]), MagicMock(all=lambda: [project])])
+
+    await ledgers.publish_resource_receipts(env.session, env.character, env.thread, 7)
+
+    assert "Pending approval" in env.starter.edit.await_args.kwargs["content"]
+    assert "Change a feat" in env.starter.edit.await_args.kwargs["content"]
+    receipt = env.thread.send.await_args.kwargs["embed"].description
+    assert "Retraining requested" in receipt
+    assert "+0" not in receipt

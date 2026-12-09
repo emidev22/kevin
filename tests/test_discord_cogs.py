@@ -54,13 +54,6 @@ async def test_command_extensions_register_cogs_and_groups() -> None:
         }
         assert {command.name for command in bot.tree.get_command("character").commands} == {"import", "skills"}
         assert {command.name for command in bot.tree.get_command("roll").commands} == {"check", "d20"}
-        assert {command.name for command in bot.tree.get_command("retrain").commands} == {
-            "request",
-            "approve",
-            "spend",
-            "status",
-            "cancel",
-        }
         assert bot.get_cog("GlobalUpdateClockCog") is not None
         registration_group = bot.tree.get_command("register")
         info_group = bot.tree.get_command("info")
@@ -81,7 +74,7 @@ async def test_command_extensions_register_cogs_and_groups() -> None:
             assert isinstance(group, app_commands.Group)
             expected = {"balance", "history", "spend", "gain", "sync"}
             assert {command.name for command in group.commands} == (
-                expected | ({"earn-income"} if name == "dt" else {"transfer"})
+                expected | ({"earn-income", "retrain"} if name == "dt" else {"transfer"})
             )
             assert not group.get_command("spend").parameters[1].required
         assert isinstance(registration_group, app_commands.Group)
