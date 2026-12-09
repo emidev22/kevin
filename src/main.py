@@ -12,6 +12,22 @@ from src.config import settings
 from src.database import async_session_maker, check_database_connection
 from src.utils import log, setup_logging
 
+DISCORD_EXTENSIONS = (
+    "src.views.discord.cogs.character_statistics",
+    "src.views.discord.cogs.cohorts",
+    "src.views.discord.cogs.crafting",
+    "src.views.discord.cogs.cycles",
+    "src.views.discord.cogs.registration",
+    "src.views.discord.cogs.resources",
+    "src.views.discord.cogs.shopping",
+    "src.views.discord.cogs.retraining",
+    "src.views.discord.cogs.inventory",
+    "src.views.discord.cogs.update_clock",
+    "src.views.discord.cogs.health",
+    "src.views.discord.cogs.info",
+    "src.views.discord.cogs.status",
+)
+
 
 class KevinBot(commands.Bot):
     """Core Discord bot client for the Spacemarch MMOTTRPG campaign."""
@@ -40,21 +56,7 @@ class KevinBot(commands.Bot):
             await ensure_default_cohort(session)
             await queue_missing_player_setups(session)
 
-        for extension in (
-            "src.views.discord.cogs.character_statistics",
-            "src.views.discord.cogs.cohorts",
-            "src.views.discord.cogs.crafting",
-            "src.views.discord.cogs.cycles",
-            "src.views.discord.cogs.registration",
-            "src.views.discord.cogs.resources",
-            "src.views.discord.cogs.shopping",
-            "src.views.discord.cogs.retraining",
-            "src.views.discord.cogs.inventory",
-            "src.views.discord.cogs.update_clock",
-            "src.views.discord.cogs.health",
-            "src.views.discord.cogs.info",
-            "src.views.discord.cogs.status",
-        ):
+        for extension in DISCORD_EXTENSIONS:
             await self.load_extension(extension)
 
         # Sync commands instantly to dev guild if configured

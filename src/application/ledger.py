@@ -68,6 +68,14 @@ def balance_summary(character: Character) -> str:
     )
 
 
+async def interaction_recorded(session: AsyncSession, interaction_id: int) -> bool:
+    """Check whether a Discord interaction has already written to the ledger."""
+    existing = await session.exec(
+        select(LedgerTransaction.id).where(LedgerTransaction.interaction_id == interaction_id).limit(1)
+    )
+    return existing.first() is not None
+
+
 async def transact(
     session: AsyncSession,
     *,
@@ -94,10 +102,7 @@ async def transact(
 
     for discord_id in sorted({owner_id} if recipient_id is None else {owner_id, recipient_id}):
         await lock_member(session, discord_id)
-    existing = await session.exec(
-        select(LedgerTransaction.id).where(LedgerTransaction.interaction_id == interaction_id)
-    )
-    if existing.first() is not None:
+    if await interaction_recorded(session, interaction_id):
         return False
 
     owner = await active_character(session, owner_id)

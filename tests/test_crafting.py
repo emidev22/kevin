@@ -31,7 +31,7 @@ async def test_confirmation_and_refund_use_actual_spending(monkeypatch):
     snapshot = SimpleNamespace(statistics=SimpleNamespace(skills={"crafting": skill}))
     session = MagicMock(commit=AsyncMock(), flush=AsyncMock(), get=AsyncMock(return_value=character))
     monkeypatch.setattr(crafting, "lock_member", AsyncMock())
-    monkeypatch.setattr(crafting, "already_recorded", AsyncMock(return_value=False))
+    monkeypatch.setattr(crafting.ledger, "interaction_recorded", AsyncMock(return_value=False))
     monkeypatch.setattr(crafting.ledger, "active_character", AsyncMock(return_value=character))
     monkeypatch.setattr(crafting, "cached_statistics", lambda _: snapshot)
     monkeypatch.setattr(crafting.shop_catalog, "get_selected_item", AsyncMock(return_value=item))
@@ -55,7 +55,7 @@ async def test_confirmation_and_refund_use_actual_spending(monkeypatch):
     assert (delivery.id, delivery.item_ref, delivery.quantity) == (project.delivery_id, item.uuid, 1)
     assert (character.downtime, character.upbs) == (6, 230)
 
-    crafting.already_recorded.return_value = True
+    crafting.ledger.interaction_recorded.return_value = True
     assert await crafting.confirm(session, discord_id=11, interaction_id=1, offered=offered) is None
     session.commit.assert_awaited_once()
 
@@ -80,7 +80,7 @@ async def test_critical_failure_uses_only_setup_and_lost_materials(monkeypatch):
     skill = SimpleNamespace(rank=1, modifier=0)
     session = MagicMock(commit=AsyncMock())
     monkeypatch.setattr(crafting, "lock_member", AsyncMock())
-    monkeypatch.setattr(crafting, "already_recorded", AsyncMock(return_value=False))
+    monkeypatch.setattr(crafting.ledger, "interaction_recorded", AsyncMock(return_value=False))
     monkeypatch.setattr(crafting.ledger, "active_character", AsyncMock(return_value=character))
     monkeypatch.setattr(
         crafting, "cached_statistics", lambda _: SimpleNamespace(statistics=SimpleNamespace(skills={"crafting": skill}))

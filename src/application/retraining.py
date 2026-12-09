@@ -64,8 +64,7 @@ async def review(
 async def spend(session: AsyncSession, *, discord_id: int, days: int, interaction_id: int) -> RetrainingProject | None:
     """Apply downtime once and keep progress and the debit in one transaction."""
     await lock_member(session, discord_id)
-    prior = await session.exec(select(LedgerTransaction.id).where(LedgerTransaction.interaction_id == interaction_id))
-    if prior.first() is not None:
+    if await ledger.interaction_recorded(session, interaction_id):
         return None
     character = await ledger.active_character(session, discord_id)
     project = await latest(session, character.id, open_only=True)

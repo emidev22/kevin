@@ -9,6 +9,7 @@ import src.application.onboarding as onboarding
 import src.views.discord.cogs.cohorts as cohorts_module
 import src.views.discord.cogs.registration as registration_module
 import src.views.discord.cogs.status as status_module
+from src.main import DISCORD_EXTENSIONS
 from src.views.discord.cogs.registration import RegistrationCog
 from src.views.discord.cogs.status import StatusCog
 
@@ -37,20 +38,7 @@ async def test_cohort_gm_access_uses_current_roles_and_campaign_guild(monkeypatc
 async def test_command_extensions_register_cogs_and_groups() -> None:
     bot = commands.Bot(command_prefix="!", intents=discord.Intents.none())
     try:
-        for extension in (
-            "src.views.discord.cogs.character_statistics",
-            "src.views.discord.cogs.crafting",
-            "src.views.discord.cogs.cohorts",
-            "src.views.discord.cogs.registration",
-            "src.views.discord.cogs.resources",
-            "src.views.discord.cogs.shopping",
-            "src.views.discord.cogs.retraining",
-            "src.views.discord.cogs.inventory",
-            "src.views.discord.cogs.update_clock",
-            "src.views.discord.cogs.health",
-            "src.views.discord.cogs.info",
-            "src.views.discord.cogs.status",
-        ):
+        for extension in DISCORD_EXTENSIONS:
             await bot.load_extension(extension)
 
         command_names = {command.name for command in bot.tree.get_commands()}
@@ -66,6 +54,13 @@ async def test_command_extensions_register_cogs_and_groups() -> None:
         }
         assert {command.name for command in bot.tree.get_command("character").commands} == {"import"}
         assert {command.name for command in bot.tree.get_command("roll").commands} == {"check", "d20"}
+        assert {command.name for command in bot.tree.get_command("retrain").commands} == {
+            "request",
+            "approve",
+            "spend",
+            "status",
+            "cancel",
+        }
         assert bot.get_cog("GlobalUpdateClockCog") is not None
         registration_group = bot.tree.get_command("register")
         info_group = bot.tree.get_command("info")

@@ -10,7 +10,7 @@ from sqlmodel import select
 from src.application import ledger, shop_catalog
 from src.application.campaign_access import lock_member
 from src.application.character_statistics import cached_statistics, roll_d20
-from src.application.earn_income import LEVEL_DCS, PAY_RATES
+from src.application.downtime_rules import LEVEL_DCS, PAY_RATES
 from src.models.character import Character
 from src.models.crafting import CraftingProject
 from src.models.inventory_delivery import InventoryDelivery
@@ -66,12 +66,6 @@ class CraftQuote:
         unpaid = self.price - self.upfront
         days = min(self.work_days, (unpaid + rate - 1) // rate)
         return days, max(0, unpaid - days * rate)
-
-
-async def already_recorded(session: AsyncSession, interaction_id: int) -> bool:
-    """Detect a repeated confirmation."""
-    debit = await session.exec(select(LedgerTransaction.id).where(LedgerTransaction.interaction_id == interaction_id))
-    return debit.first() is not None
 
 
 def record(
@@ -155,7 +149,7 @@ async def confirm(
 ) -> CraftingProject | None:
     """Recheck the quote, roll once, and save the spending and delivery together."""
     await lock_member(session, discord_id)
-    if await already_recorded(session, interaction_id):
+    if await ledger.interaction_recorded(session, interaction_id):
         return None
     character = await ledger.active_character(session, discord_id)
     current = await quote(

@@ -38,6 +38,8 @@ async def test_import_keeps_last_snapshot_on_bad_upload_and_replaces_it_on_succe
         await stats.import_statistics(session, 42, json.dumps(wrong_actor).encode())
     assert character.foundry_statistics == old_snapshot
     session.commit.assert_not_awaited()
+    with pytest.raises(stats.StatisticsError, match="saved statistics are invalid"):
+        await stats.get_statistics(session, 42)
 
     await stats.import_statistics(session, 42, json.dumps(export).encode())
     cached = await stats.get_statistics(session, 42)

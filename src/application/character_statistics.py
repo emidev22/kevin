@@ -54,7 +54,10 @@ def cached_statistics(character: Character) -> CharacterExport:
     """Read the snapshot only if it still matches the character's linked actor."""
     if character.foundry_statistics is None:
         raise StatisticsError("Import your Foundry stats with /character import first.")
-    export = CharacterExport.model_validate(character.foundry_statistics)
+    try:
+        export = CharacterExport.model_validate(character.foundry_statistics)
+    except ValidationError as exc:
+        raise StatisticsError("Your saved statistics are invalid. Import them again with /character import.") from exc
     if export.actor.id != character.foundry_actor_id:
         raise StatisticsError("Your Foundry actor changed. Import its stats with /character import.")
     return export

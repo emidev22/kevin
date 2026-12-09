@@ -4,8 +4,8 @@ from typing import TYPE_CHECKING
 
 from sqlmodel import col, func, select
 
-from src.models.cohort import Cohort, CohortMilestone
 from src.models.character import Character
+from src.models.cohort import Cohort, CohortMilestone
 from src.models.player import Player
 
 if TYPE_CHECKING:
@@ -19,6 +19,7 @@ class CohortService:
 
     @staticmethod
     async def create_cohort(session: AsyncSession, name: str, level: int) -> Cohort:
+        """Create a cohort and return its saved record."""
         cohort = Cohort(name=name.strip(), level=level)
         session.add(cohort)
         await session.commit()
@@ -27,20 +28,29 @@ class CohortService:
 
     @staticmethod
     async def assign_player(session: AsyncSession, player: Player, cohort: Cohort) -> None:
+        """Move a player and all their characters to the selected cohort."""
         player.cohort_id = cohort.id
-        await session.exec(Character.__table__.update().where(Character.player_id == player.id).values(cohort_id=cohort.id))
+        await session.exec(
+            Character.__table__.update().where(Character.player_id == player.id).values(cohort_id=cohort.id)
+        )
         await session.commit()
 
     @staticmethod
     async def set_level(session: AsyncSession, cohort: Cohort, level: int) -> None:
+        """Save the cohort's new level."""
         cohort.level = level
         await session.commit()
 
     @staticmethod
     async def merge_cohorts(session: AsyncSession, source: Cohort, target: Cohort) -> None:
+        """Move the source roster and milestone history before removing the source."""
         await session.exec(Player.__table__.update().where(Player.cohort_id == source.id).values(cohort_id=target.id))
-        await session.exec(Character.__table__.update().where(Character.cohort_id == source.id).values(cohort_id=target.id))
-        await session.exec(CohortMilestone.__table__.update().where(CohortMilestone.cohort_id == source.id).values(cohort_id=target.id))
+        await session.exec(
+            Character.__table__.update().where(Character.cohort_id == source.id).values(cohort_id=target.id)
+        )
+        await session.exec(
+            CohortMilestone.__table__.update().where(CohortMilestone.cohort_id == source.id).values(cohort_id=target.id)
+        )
         await session.delete(source)
         await session.commit()
 
