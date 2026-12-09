@@ -16,9 +16,10 @@ from src.database import async_session_maker
 from src.integrations.foundry import FoundryClient
 from src.utils import log
 from src.views.discord.character_ledgers import (
+    due_character_ledgers,
     due_inventory_receipts,
-    due_resource_receipts,
-    retry_resource_receipts,
+    rename_linked_ledgers,
+    retry_character_ledger,
     try_publish_inventory_receipt,
 )
 from src.views.discord.cogs.registration import notify_foundry_ready
@@ -48,6 +49,13 @@ class GlobalUpdateClockCog(commands.Cog):
             self.clock_task.cancel()
             with suppress(asyncio.CancelledError):
                 await self.clock_task
+
+    @commands.Cog.listener()
+    async def on_ready(self) -> None:
+        """Remove UUID suffixes from existing ledger titles after startup."""
+        guild = self.campaign_guild()
+        if guild is not None:
+            await rename_linked_ledgers(guild)
 
     @commands.Cog.listener()
     async def on_campaign_work_added(self) -> None:
@@ -99,7 +107,7 @@ class GlobalUpdateClockCog(commands.Cog):
         return bool(
             settings.DISCORD_LEDGER_FORUM_ID
             and self.campaign_guild()
-            and (await due_inventory_receipts(before) or await due_resource_receipts(before))
+            and (await due_inventory_receipts(before) or await due_character_ledgers(before))
         )
 
     async def update(self) -> None:
@@ -138,7 +146,7 @@ class GlobalUpdateClockCog(commands.Cog):
         """Check only unfinished inventory deliveries tracked in Kevin."""
         async with async_session_maker() as session:
             delivery_ids = await inventory_delivery.due_deliveries(session, before)
-        if not delivery_ids:
+        if not delivery_ids or not settings.FOUNDRY_MIDDLEWARE_URL:
             return
         async with FoundryClient(
             settings.FOUNDRY_MIDDLEWARE_URL, settings.FOUNDRY_API_KEY.get_secret_value()
@@ -176,10 +184,10 @@ class GlobalUpdateClockCog(commands.Cog):
             await try_publish_inventory_receipt(guild, bot_id, delivery_id)
 
     async def retry_ledger(self, guild: discord.Guild, bot_id: int, before: datetime) -> None:
-        """Recover missing resource receipts by character ledger."""
-        for character_id, owner_id in await due_resource_receipts(before):
+        """Recover missing ledger posts and resource receipts."""
+        for character_id, owner_id in await due_character_ledgers(before):
             try:
-                await retry_resource_receipts(guild, bot_id, character_id, owner_id, before)
+                await retry_character_ledger(guild, bot_id, character_id, owner_id, before)
             except Exception as exc:
                 log.warning("Resource ledger retry for character {} deferred ({})", character_id, type(exc).__name__)
 

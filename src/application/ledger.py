@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from sqlmodel import select
+from sqlmodel import col, select
 
 from src.application.campaign_access import can_review, lock_member
 from src.config import settings
@@ -49,7 +49,7 @@ async def recent_transactions(
     result = await session.exec(
         select(LedgerTransaction)
         .where(LedgerTransaction.character_id == character_id, LedgerTransaction.resource == resource)
-        .order_by(LedgerTransaction.created_at.desc(), LedgerTransaction.id.desc())
+        .order_by(col(LedgerTransaction.created_at).desc(), col(LedgerTransaction.id).desc())
         .limit(limit)
     )
     return list(result.all())
@@ -58,14 +58,6 @@ async def recent_transactions(
 def balance(character: Character, resource: ResourceType) -> int:
     """Return a balance from the character's resource columns."""
     return getattr(character, resource.value)
-
-
-def balance_summary(character: Character) -> str:
-    """Render the shared forum opening summary."""
-    return (
-        f"## Character ledger\nCredits: {character.credits:,}\n"
-        f"Downtime: {character.downtime:,}\nUPBs: {character.upbs:,}"
-    )
 
 
 async def interaction_recorded(session: AsyncSession, interaction_id: int) -> bool:

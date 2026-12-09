@@ -5,11 +5,13 @@ from __future__ import annotations
 import discord
 from discord import app_commands
 from discord.ext import commands
+from sqlalchemy.exc import SQLAlchemyError
 
 from src.application.campaign_access import can_review
 from src.database import async_session_maker
 from src.services.cohort_service import CohortService
 from src.services.player_service import PlayerService
+from src.utils import log
 from src.views.discord.autocomplete import autocomplete_from
 from src.views.discord.permissions import roles
 
@@ -21,10 +23,16 @@ async def show_character_info(
     member: discord.Member | None = None,
 ) -> None:
     """Show information about a player's active character."""
+    await interaction.response.defer()
     target = member or interaction.user
-    async with async_session_maker() as session:
-        player = await PlayerService.get_by_discord_id(session, target.id)
-        character = await PlayerService.get_active_character(session, player.id) if player is not None else None
+    try:
+        async with async_session_maker() as session:
+            player = await PlayerService.get_by_discord_id(session, target.id)
+            character = await PlayerService.get_active_character(session, player.id) if player is not None else None
+    except SQLAlchemyError as exc:
+        log.opt(exception=exc).error("Could not load character status for Discord member {}", target.id)
+        await interaction.followup.send("Kevin could not load your character status. Try again shortly.")
+        return
 
     if player is None:
         response = f"{target.mention} is not registered as a player."
@@ -36,16 +44,19 @@ async def show_character_info(
         embed.add_field(name="Class", value=character.class_name or "—", inline=True)
         embed.add_field(name="Species", value=character.species or "—", inline=True)
         embed.add_field(name="Level", value=str(character.level), inline=True)
-        embed.add_field(name="Cohort", value=character.cohort.name, inline=True)
+        embed.add_field(name="Cohort", value=character.cohort.name if character.cohort else "—", inline=True)
         embed.add_field(
             name="Foundry", value=f"Actor.{character.foundry_actor_id}" if character.foundry_actor_id else "Not linked"
         )
         embed.add_field(name="Credits", value=f"{character.credits:,}", inline=True)
+        if character.ledger_thread_id is not None:
+            ledger_url = f"https://discord.com/channels/{interaction.guild_id}/{character.ledger_thread_id}"
+            embed.add_field(name="Ledger", value=f"[Open character ledger]({ledger_url})", inline=True)
         embed.add_field(name="Created", value=discord.utils.format_dt(character.created_at, style="R"), inline=True)
-        await interaction.response.send_message(embed=embed)
+        await interaction.followup.send(embed=embed)
         return
 
-    await interaction.response.send_message(response)
+    await interaction.followup.send(response, allowed_mentions=discord.AllowedMentions.none())
 
 
 class InfoCog(

@@ -33,7 +33,7 @@ async def pending_applications(session: AsyncSession, *, limit: int = 15) -> lis
     result = await session.exec(
         select(Registration)
         .where(Registration.state == "pending", col(Registration.is_character).is_(False))
-        .order_by(Registration.created_at)
+        .order_by(col(Registration.created_at))
         .limit(limit)
     )
     return list(result.all())
@@ -132,6 +132,7 @@ async def review(
     *,
     is_gm: bool,
     reason: str | None = None,
+    application_id: UUID | None = None,
 ) -> str:
     """Record a review and assign stable document IDs before any external call."""
     if not can_review(guild_id, role_ids) or reviewer_id == discord_id:
@@ -145,7 +146,7 @@ async def review(
         )
     )
     application = result.one_or_none()
-    if application is None:
+    if application is None or (application_id is not None and application.id != application_id):
         return "There is no pending application for that member."
     application.reviewer_id = reviewer_id
     if reason is not None:
@@ -251,6 +252,8 @@ async def provision_documents(
             if active is not None:
                 active.foundry_actor_id = await ensure_actor(client, application, player)
             else:
+                if not application.foundry_user_id or not application.foundry_folder_id:
+                    raise RuntimeError("Foundry account or folder ID is missing")
                 user = await ensure(client.users, application.foundry_user_id, name=application.name)
                 folder = await ensure(client.folders, application.foundry_folder_id, name=application.name)
                 if (
@@ -324,6 +327,8 @@ async def ensure(collection: Any, document_id: str, **values: str) -> Any:
 
 async def ensure_actor(client: FoundryClient, application: Registration, player: Player) -> str:
     """Create or recover the actor and verify its identity and access."""
+    if not application.foundry_actor_id or not player.foundry_folder_id or not player.foundry_user_id:
+        raise RuntimeError("Foundry actor, folder, or owner ID is missing")
     actor = await ensure(
         client.actors,
         application.foundry_actor_id,

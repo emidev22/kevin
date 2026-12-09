@@ -11,6 +11,7 @@ from discord.ext import commands
 from src.application import character_statistics, crafting, ledger, shop_catalog
 from src.config import settings
 from src.database import async_session_maker
+from src.views.discord.inventory_handoff import handoff_delivery
 
 if TYPE_CHECKING:
     from src.models.crafting import CraftingProject
@@ -69,7 +70,7 @@ class CraftConfirmation(discord.ui.View):
         return False
 
     @discord.ui.button(label="Confirm craft", style=discord.ButtonStyle.primary)
-    async def confirm(self, interaction: discord.Interaction, button: discord.ui.Button) -> None:
+    async def confirm(self, interaction: discord.Interaction, button: discord.ui.Button[discord.ui.View]) -> None:
         """Resolve the confirmed quote and replace the preview with its result."""
         await interaction.response.defer()
         try:
@@ -88,11 +89,15 @@ class CraftConfirmation(discord.ui.View):
             return
         self.stop()
         interaction.client.dispatch("campaign_work_added")
-        await interaction.edit_original_response(
-            content=summary(project),
-            view=None,
-            allowed_mentions=discord.AllowedMentions.none(),
-        )
+        try:
+            await interaction.edit_original_response(
+                content=summary(project),
+                view=None,
+                allowed_mentions=discord.AllowedMentions.none(),
+            )
+        finally:
+            if project.delivery_id is not None:
+                await handoff_delivery(project.delivery_id)
 
 
 class CraftingCog(commands.Cog):

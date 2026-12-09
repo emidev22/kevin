@@ -53,7 +53,7 @@ async def review(
     project = await latest(session, character.id, open_only=True)
     if project is None or project.status != "pending":
         raise ledger.LedgerError("That character has no retraining request awaiting approval.")
-    if project.id.hex[:8] != request_code.strip().lower():
+    if request_code.strip().lower() not in (project.id.hex[:8], project.id.hex):
         raise ledger.LedgerError("That request code does not match the character's pending request.")
     project.days_required = cost
     project.status = "approved"

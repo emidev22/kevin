@@ -7,6 +7,7 @@ from discord.ext import commands
 from src.application import ledger, purchases, shop_catalog
 from src.config import settings
 from src.database import async_session_maker
+from src.views.discord.inventory_handoff import handoff_delivery
 
 Amount = app_commands.Range[int, 1, ledger.MAX_BALANCE]
 Comment = app_commands.Range[str, 1, 500]
@@ -31,7 +32,7 @@ class BuyConfirmation(discord.ui.View):
         return False
 
     @discord.ui.button(label="Confirm purchase", style=discord.ButtonStyle.primary)
-    async def buy(self, interaction: discord.Interaction, button: discord.ui.Button) -> None:
+    async def buy(self, interaction: discord.Interaction, button: discord.ui.Button[discord.ui.View]) -> None:
         """Charge the buyer and queue the delivery."""
         await interaction.response.defer()
         try:
@@ -55,11 +56,14 @@ class BuyConfirmation(discord.ui.View):
         cost = f"{self.offered.total:,} credits"
         if self.offered.downtime:
             cost += f" and {self.offered.downtime} DT"
-        await interaction.edit_original_response(
-            content=f"Purchased **{self.offered.quantity:,} x {item}** for **{cost}**. Foundry delivery is queued.",
-            view=None,
-            allowed_mentions=discord.AllowedMentions.none(),
-        )
+        try:
+            await interaction.edit_original_response(
+                content=f"Purchased **{self.offered.quantity:,} x {item}** for **{cost}**. Foundry delivery is queued.",
+                view=None,
+                allowed_mentions=discord.AllowedMentions.none(),
+            )
+        finally:
+            await handoff_delivery(delivery.id)
 
 
 class ShoppingCog(commands.Cog):

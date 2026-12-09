@@ -52,7 +52,7 @@ async def test_command_extensions_register_cogs_and_groups() -> None:
             "work_dt",
             "formula",
         }
-        assert {command.name for command in bot.tree.get_command("character").commands} == {"import"}
+        assert {command.name for command in bot.tree.get_command("character").commands} == {"import", "skills"}
         assert {command.name for command in bot.tree.get_command("roll").commands} == {"check", "d20"}
         assert {command.name for command in bot.tree.get_command("retrain").commands} == {
             "request",
@@ -125,6 +125,7 @@ async def test_register_player_uses_supplied_name_and_sends_private_confirmation
     monkeypatch.setattr(registration_module, "async_session_maker", lambda: session_context)
     register_player = AsyncMock(return_value="Application submitted for GM review.")
     monkeypatch.setattr(registration_module.onboarding, "apply", register_player)
+    monkeypatch.setattr(registration_module, "pending_application_id", AsyncMock(return_value=None))
 
     await RegistrationCog.player.callback(RegistrationCog(), interaction, "Pilot Name")
 

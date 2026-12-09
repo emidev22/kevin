@@ -1,12 +1,21 @@
 """Reusable operations on Discord forum posts and their starter messages."""
 
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
 import discord
 
+if TYPE_CHECKING:
+    from collections.abc import AsyncIterator
 
-async def create(forum: discord.ForumChannel, *, title: str, content: str, reason: str | None = None) -> discord.Thread:
+
+async def create(
+    forum: discord.ForumChannel, *, title: str, content: str, embed: discord.Embed, reason: str | None = None
+) -> discord.Thread:
     """Create a forum post with mentions disabled."""
     post = await forum.create_thread(
-        name=title, content=content, reason=reason, allowed_mentions=discord.AllowedMentions.none()
+        name=title, content=content, embed=embed, reason=reason, allowed_mentions=discord.AllowedMentions.none()
     )
     return post.thread
 
@@ -36,12 +45,10 @@ async def remove_member(thread: discord.Thread, member: discord.abc.Snowflake) -
     await thread.remove_user(member)
 
 
-async def find_by_title(forum: discord.ForumChannel, title: str) -> discord.Thread | None:
-    """Recover a post by its stable title after an interrupted create."""
+async def posts(forum: discord.ForumChannel) -> AsyncIterator[discord.Thread]:
+    """Iterate active and archived posts in the forum."""
     for thread in await forum.guild.active_threads():
-        if thread.parent_id == forum.id and thread.name == title:
-            return thread
+        if thread.parent_id == forum.id:
+            yield thread
     async for thread in forum.archived_threads(limit=None):
-        if thread.name == title:
-            return thread
-    return None
+        yield thread

@@ -21,7 +21,7 @@ def test_receipt_formats_resource_loaded_as_a_string():
     )
     # The AutoString column hydrates a plain string from PostgreSQL.
     entry.resource = cast("ResourceType", "upbs")
-    assert receipt(entry).startswith("**-5 upbs** · Transfer to Recipient · <@20>")
+    assert receipt(entry).startswith("**-5 UPBs** · Transfer to Recipient · <@20>")
 
 
 @pytest.mark.asyncio

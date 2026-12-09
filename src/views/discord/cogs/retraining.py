@@ -11,6 +11,9 @@ from discord.ext import commands
 from src.application import ledger, retraining
 from src.config import settings
 from src.database import async_session_maker
+from src.utils import log
+from src.views.discord.approvals import approval_view, notify_gms
+from src.views.discord.character_ledgers import publish_character_ledger
 from src.views.discord.permissions import roles
 
 if TYPE_CHECKING:
@@ -48,7 +51,16 @@ class RetrainingCog(commands.GroupCog, group_name="retrain", group_description="
         except ledger.LedgerError as exc:
             await interaction.followup.send(str(exc))
             return
-        await interaction.followup.send(f"{summary(project)}\nAwaiting GM approval.")
+        message = await interaction.followup.send(
+            f"{summary(project)}\nAwaiting GM approval.",
+            view=approval_view("retrain", interaction.user.id, project.id),
+            allowed_mentions=discord.AllowedMentions.none(),
+            wait=True,
+        )
+        if not await notify_gms(interaction, message, "retrain", project.id, "Retraining approval requested"):
+            await interaction.followup.send(
+                "The GM approval notification could not be posted. A GM can approve using the button above."
+            )
 
     @app_commands.command(description="Approve a player's retraining request at the default or specified DT cost.")
     @app_commands.describe(request_code="Request code shown when the player submitted the change")
@@ -95,6 +107,11 @@ class RetrainingCog(commands.GroupCog, group_name="retrain", group_description="
             await interaction.followup.send("This retraining spend was already recorded.")
             return
         interaction.client.dispatch("campaign_work_added")
+        if isinstance(interaction.user, discord.Member) and interaction.client.user is not None:
+            try:
+                await publish_character_ledger(interaction.user, interaction.client.user.id)
+            except (discord.HTTPException, ledger.LedgerError, ValueError) as exc:
+                log.warning("Retraining ledger publication deferred ({})", type(exc).__name__)
         message = summary(project)
         if project.status == "completed":
             message += "\nApply the approved change in Foundry, then reimport your statistics."

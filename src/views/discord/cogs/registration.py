@@ -10,6 +10,7 @@ from src.application import campaign_access, character_lifecycle, onboarding
 from src.config import settings
 from src.database import async_session_maker
 from src.utils import log
+from src.views.discord.approvals import approval_view, notify_gms, pending_application_id
 from src.views.discord.character_ledgers import ensure_character_ledger
 from src.views.discord.permissions import roles
 
@@ -47,10 +48,28 @@ class RegistrationCog(commands.GroupCog, group_name="register", group_descriptio
         if is_gm:
             if message == "Application approved.":
                 interaction.client.dispatch("campaign_work_added")
-                message += " " + await self.setup_member(interaction, interaction.user, character=False)
+                if isinstance(interaction.user, discord.Member):
+                    message += " " + await self.setup_member(interaction, interaction.user, character=False)
             await interaction.followup.send(message)
         else:
-            await interaction.response.send_message(message)
+            request_id = (
+                await pending_application_id(interaction.user.id)
+                if message == "Application submitted for GM review."
+                else None
+            )
+            if request_id is not None:
+                await interaction.response.send_message(
+                    message, view=approval_view("player", interaction.user.id, request_id)
+                )
+                request_message = await interaction.original_response()
+                if not await notify_gms(
+                    interaction, request_message, "player", request_id, "Player application awaiting approval"
+                ):
+                    await interaction.followup.send(
+                        "The GM approval notification could not be posted. A GM can approve using the button above."
+                    )
+            else:
+                await interaction.response.send_message(message)
 
     @app_commands.command(name="character", description="Register a character and create its named actor in Foundry.")
     async def character(self, interaction: discord.Interaction, name: app_commands.Range[str, 1, 80]) -> None:
@@ -69,6 +88,7 @@ class RegistrationCog(commands.GroupCog, group_name="register", group_descriptio
             log.warning("Character setup failed for Discord member {} ({})", interaction.user.id, type(exc).__name__)
             message = "Character setup could not finish. Rerun /register character to retry."
         else:
+            interaction.client.dispatch("campaign_work_added")
             name = discord.utils.escape_markdown(character.name)
             message = f"{name} is registered. Open Foundry to edit your sheet. {settings.FOUNDRY_ACCESS_URL}"
             if isinstance(interaction.user, discord.Member):
@@ -221,7 +241,7 @@ class RegistrationCog(commands.GroupCog, group_name="register", group_descriptio
                 return " Ledger forum is unconfigured."
         except (discord.HTTPException, ValueError) as exc:
             log.warning("Ledger setup failed for Discord member {} ({})", member.id, type(exc).__name__)
-            return " Ledger setup is pending. Ask a GM to use /register retry with character enabled."
+            return " Ledger setup is pending. Kevin will retry it automatically."
         return ""
 
 

@@ -1,5 +1,6 @@
 """Provision public character ledgers and publish receipts."""
 
+from contextlib import suppress
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
@@ -8,13 +9,13 @@ from sqlalchemy import case, func
 from sqlmodel import col, select
 
 from src.application.campaign_access import lock_member
-from src.application.ledger import active_character, balance_summary
+from src.application.ledger import active_character
 from src.config import settings
 from src.database import async_session_maker
 from src.models.character import Character
 from src.models.inventory_delivery import InventoryDelivery
 from src.models.player import Player
-from src.models.transaction import LedgerTransaction
+from src.models.transaction import LedgerTransaction, ResourceType
 from src.services.player_service import PlayerService
 from src.utils import log
 from src.views.discord import forum_threads
@@ -25,7 +26,76 @@ if TYPE_CHECKING:
     from sqlmodel.ext.asyncio.session import AsyncSession
 
 
-async def character_ledger_thread(guild: discord.Guild, character: Character) -> discord.Thread | None:
+RESOURCE_LABELS = {ResourceType.CREDITS: "credits", ResourceType.DOWNTIME: "DT", ResourceType.UPBS: "UPBs"}
+
+
+def balance_summary(character: Character) -> str:
+    """Render the current balances in the forum post's opening message."""
+    return (
+        f"## Character ledger\n"
+        f"**Credits** {character.credits:,}\n**Downtime** {character.downtime:,} DT\n**UPBs** {character.upbs:,}"
+    )
+
+
+def ledger_marker(character_id: UUID) -> discord.Embed:
+    """Identify the ledger in its starter message so titles can be shared."""
+    return discord.Embed().set_footer(text=f"Character ledger {character_id}")
+
+
+async def recover_ledger(forum: discord.ForumChannel, character: Character) -> discord.Thread | None:
+    """Find a bot-authored starter with this character's marker or its legacy title."""
+    legacy_suffix = f" · {character.id}"
+    marker = ledger_marker(character.id).footer.text
+    async for thread in forum_threads.posts(forum):
+        legacy = thread.name.endswith(legacy_suffix)
+        if not legacy and thread.name != character.name:
+            continue
+        starter = await thread.fetch_message(thread.id)
+        if starter.author.id != forum.guild.me.id:
+            continue
+        if legacy or any(embed.footer.text == marker for embed in starter.embeds):
+            return thread
+    return None
+
+
+async def rename_legacy_ledger(thread: discord.Thread, character: Character) -> discord.Thread:
+    """Remove the old title suffix while keeping the thread and its recovery marker."""
+    if not thread.name.endswith(f" · {character.id}"):
+        return thread
+    archived = thread.archived
+    if archived:
+        thread = await forum_threads.set_archived(thread, False)
+    try:
+        starter = await thread.fetch_message(thread.id)
+        await starter.edit(embed=ledger_marker(character.id), allowed_mentions=discord.AllowedMentions.none())
+        thread = await forum_threads.edit(thread, title=character.name)
+    finally:
+        if archived:
+            thread = await forum_threads.set_archived(thread, True)
+    log.info("Removed the UUID suffix from ledger thread {}", thread.id)
+    return thread
+
+
+async def rename_linked_ledgers(guild: discord.Guild) -> None:
+    """Clean up titles of existing linked ledgers when Discord becomes ready."""
+    forum_id = settings.DISCORD_LEDGER_FORUM_ID
+    if forum_id is None:
+        return
+    async with async_session_maker() as session:
+        characters = (await session.exec(select(Character).where(col(Character.ledger_thread_id).is_not(None)))).all()
+    for character in characters:
+        thread_id = character.ledger_thread_id
+        if thread_id is None:
+            continue
+        try:
+            thread = guild.get_thread(thread_id) or await guild.fetch_channel(thread_id)
+            if isinstance(thread, discord.Thread) and thread.parent_id == forum_id:
+                await rename_legacy_ledger(thread, character)
+        except discord.HTTPException as exc:
+            log.warning("Could not check the ledger title for character {} ({})", character.id, exc.status)
+
+
+async def character_ledger_thread(guild: discord.Guild, character: Character, owner_id: int) -> discord.Thread | None:
     """Find or create a ledger while the caller holds the player's database lock."""
     forum_id = settings.DISCORD_LEDGER_FORUM_ID
     if forum_id is None:
@@ -34,22 +104,31 @@ async def character_ledger_thread(guild: discord.Guild, character: Character) ->
         thread = guild.get_thread(character.ledger_thread_id) or await guild.fetch_channel(character.ledger_thread_id)
         if not isinstance(thread, discord.Thread) or thread.parent_id != forum_id:
             raise ValueError("The stored ledger post is outside the configured forum.")
-        return thread
+        return await rename_legacy_ledger(thread, character)
 
     channel = guild.get_channel(forum_id) or await guild.fetch_channel(forum_id)
     if not isinstance(channel, discord.ForumChannel) or channel.guild.id != guild.id:
         raise ValueError("The ledger channel must be a forum in the campaign guild.")
-    title = f"{character.name[:60]} · {character.id}"
-    thread = await forum_threads.find_by_title(channel, title)
+    thread = await recover_ledger(channel, character)
     if thread is None:
         thread = await forum_threads.create(
             channel,
-            title=title,
+            title=character.name,
             content=balance_summary(character),
+            embed=ledger_marker(character.id),
             reason="Create campaign character ledger",
         )
+    member = guild.get_member(owner_id)
+    if member is None:
+        # Former members can still have a ledger for their historical characters.
+        with suppress(discord.NotFound):
+            member = await guild.fetch_member(owner_id)
+    if member is not None:
+        if thread.archived:
+            thread = await forum_threads.set_archived(thread, False)
+        await forum_threads.add_member(thread, member)
     character.ledger_thread_id = thread.id
-    return thread
+    return await rename_legacy_ledger(thread, character)
 
 
 async def ensure_character_ledger(member: discord.Member) -> discord.Thread | None:
@@ -62,10 +141,8 @@ async def ensure_character_ledger(member: discord.Member) -> discord.Thread | No
         character = await PlayerService.get_active_character(session, player.id) if player else None
         if character is None:
             return None
-        thread = await character_ledger_thread(member.guild, character)
+        thread = await character_ledger_thread(member.guild, character, member.id)
         await session.commit()
-    if thread is not None:
-        await forum_threads.add_member(thread, member)
     return thread
 
 
@@ -73,7 +150,7 @@ def receipt(entry: LedgerTransaction) -> str:
     """Show the signed delta, author, and optional public comment."""
     description = discord.utils.escape_markdown(entry.description[:250])
     message = (
-        f"**{entry.amount:+,} {entry.resource}** · {description} · <@{entry.authorizer_discord_id}>"
+        f"**{entry.amount:+,} {RESOURCE_LABELS[entry.resource]}** · {description} · <@{entry.authorizer_discord_id}>"
         f" · {discord.utils.format_dt(entry.created_at, style='f')}"
     )
     if entry.user_notes:
@@ -83,13 +160,13 @@ def receipt(entry: LedgerTransaction) -> str:
 
 async def publish_character_ledger(member: discord.Member, bot_id: int) -> discord.Thread | None:
     """Publish unsent receipts and refresh the opening balance summary."""
-    thread = await ensure_character_ledger(member)
-    if thread is None:
+    if settings.DISCORD_LEDGER_FORUM_ID is None:
         return None
     async with async_session_maker() as session:
         await lock_member(session, member.id)
         character = await active_character(session, member.id)
-        if character.ledger_thread_id != thread.id:
+        thread = await character_ledger_thread(member.guild, character, member.id)
+        if thread is None:
             return None
         thread = await publish_resource_receipts(session, character, thread, bot_id)
         await session.commit()
@@ -103,8 +180,8 @@ async def publish_resource_receipts(
     pending = (
         await session.exec(
             select(LedgerTransaction)
-            .where(LedgerTransaction.character_id == character.id, LedgerTransaction.ledger_message_id.is_(None))
-            .order_by(LedgerTransaction.created_at, LedgerTransaction.id)
+            .where(LedgerTransaction.character_id == character.id, col(LedgerTransaction.ledger_message_id).is_(None))
+            .order_by(col(LedgerTransaction.created_at), col(LedgerTransaction.id))
         )
     ).all()
     recovered: dict[str, int] = {}
@@ -129,27 +206,38 @@ async def publish_resource_receipts(
     return thread
 
 
-async def due_resource_receipts(before: datetime) -> list[tuple[UUID, int]]:
-    """Group pending transactions by their original character ledger."""
+async def due_character_ledgers(before: datetime) -> list[tuple[UUID, int]]:
+    """Find missing posts and receipt updates for their original characters."""
     checked = col(Character.ledger_last_attempt_at)
     async with async_session_maker() as session:
         rows = await session.exec(
             select(Character.id, Player.discord_id)
             .select_from(Character)
-            .join(LedgerTransaction, col(LedgerTransaction.character_id) == Character.id)
             .join(Player, col(Character.player_id) == Player.id)
-            .where(col(LedgerTransaction.ledger_message_id).is_(None), checked.is_(None) | (checked < before))
-            .group_by(Character.id, Player.discord_id, checked)
-            .order_by(checked.asc().nulls_first(), func.min(LedgerTransaction.created_at), Character.id)
+            .outerjoin(
+                LedgerTransaction,
+                (col(LedgerTransaction.character_id) == Character.id)
+                & col(LedgerTransaction.ledger_message_id).is_(None),
+            )
+            .where(
+                col(Character.ledger_thread_id).is_(None) | col(LedgerTransaction.id).is_not(None),
+                checked.is_(None) | (checked < before),
+            )
+            .group_by(col(Character.id), col(Player.discord_id), checked, col(Character.created_at))
+            .order_by(
+                checked.asc().nulls_first(),
+                func.coalesce(func.min(LedgerTransaction.created_at), Character.created_at),
+                col(Character.id),
+            )
             .limit(10)
         )
         return [(character_id, owner_id) for character_id, owner_id in rows.all()]
 
 
-async def retry_resource_receipts(
+async def retry_character_ledger(
     guild: discord.Guild, bot_id: int, character_id: UUID, owner_id: int, before: datetime
 ) -> None:
-    """Retry a character's unsent receipts without applying resource changes."""
+    """Retry ledger creation and receipt publication without changing balances."""
     async with async_session_maker() as session:
         await lock_member(session, owner_id)
         character = await session.get(Character, character_id)
@@ -163,12 +251,12 @@ async def retry_resource_receipts(
             )
             .limit(1)
         )
-        if pending.first() is None:
+        if pending.first() is None and character.ledger_thread_id is not None:
             return
         character.ledger_last_attempt_at = datetime.now(UTC)
         try:
             async with session.begin_nested():
-                thread = await character_ledger_thread(guild, character)
+                thread = await character_ledger_thread(guild, character, owner_id)
                 if thread is not None:
                     await publish_resource_receipts(session, character, thread, bot_id)
         finally:
@@ -220,7 +308,7 @@ async def publish_inventory_receipt(guild: discord.Guild, bot_id: int, delivery_
             return
         delivery.ledger_checked_at = datetime.now(UTC)
         try:
-            thread = await character_ledger_thread(guild, character)
+            thread = await character_ledger_thread(guild, character, owner_id)
             if thread is not None:
                 if thread.archived:
                     thread = await forum_threads.set_archived(thread, False)

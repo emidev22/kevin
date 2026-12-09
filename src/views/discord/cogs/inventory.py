@@ -15,8 +15,8 @@ from src.application import inventory_delivery, ledger, shop_catalog
 from src.config import settings
 from src.database import async_session_maker
 from src.integrations.foundry import FoundryClient, FoundryClientError
-from src.utils import log
 from src.views.discord.character_ledgers import try_publish_inventory_receipt
+from src.views.discord.inventory_handoff import handoff_delivery
 from src.views.discord.permissions import roles
 
 if TYPE_CHECKING:
@@ -163,17 +163,7 @@ class InventoryCog(commands.GroupCog, group_name="inventory", group_description=
         if interaction.guild is not None and self.bot.user is not None:
             await try_publish_inventory_receipt(interaction.guild, self.bot.user.id, delivery.id)
 
-        if settings.FOUNDRY_MIDDLEWARE_URL:
-            try:
-                async with (
-                    FoundryClient(
-                        settings.FOUNDRY_MIDDLEWARE_URL, settings.FOUNDRY_API_KEY.get_secret_value()
-                    ) as client,
-                    async_session_maker() as session,
-                ):
-                    delivery = await inventory_delivery.reconcile(session, delivery.id, client.inventory) or delivery
-            except Exception as exc:
-                log.warning("Inventory delivery {} handoff deferred ({})", delivery.id, type(exc).__name__)
+        delivery = await handoff_delivery(delivery.id) or delivery
         await interaction.followup.send(
             f"{delivery_line(delivery)}\nUse `/inventory deliveries` to check its progress.",
             allowed_mentions=discord.AllowedMentions.none(),

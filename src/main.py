@@ -13,6 +13,7 @@ from src.database import async_session_maker, check_database_connection
 from src.utils import log, setup_logging
 
 DISCORD_EXTENSIONS = (
+    "src.views.discord.approvals",
     "src.views.discord.cogs.character_statistics",
     "src.views.discord.cogs.cohorts",
     "src.views.discord.cogs.crafting",

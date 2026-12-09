@@ -22,6 +22,7 @@ class Settings(BaseSettings):
     DISCORD_TOKEN: SecretStr
     DISCORD_GUILD_ID: int | None = None
     DISCORD_GM_ROLE_IDS: list[int] = []
+    DISCORD_APPROVAL_CHANNEL_ID: int | None = None
     DISCORD_LEDGER_FORUM_ID: int | None = None
     DISCORD_CYCLE_CHANNEL_ID: int | None = None
     DISCORD_CYCLE_NOTIFY_ROLE_ID: int | None = None
@@ -75,7 +76,7 @@ class Settings(BaseSettings):
 @lru_cache
 def get_settings() -> Settings:
     """Singleton getter for application settings."""
-    return Settings()  # type: ignore[call-arg]
+    return Settings()  # type: ignore[call-arg]  # pyright: ignore[reportCallIssue]
 
 
 # Global instance for easy imports across the app
