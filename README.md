@@ -202,13 +202,13 @@ Resource accounting works with Foundry offline.
 
 Use `/dt earn-income` with an imported trained Crafting, Performance or Lore skill and the number of days you want to work. Kevin rolls once for the requested work period and records the DT spent and credits earned in the ledger. A critical failure ends the work after the first day with no pay.
 
-Use `/retrain request` to propose a change for your active character. A GM uses `/retrain approve` with the player and request code shown in Discord. The default cost is 7 DT, and the GM can set a different cost on approval. Use `/retrain spend` to pay in installments and `/retrain status` to check progress. `/retrain cancel` closes the request and keeps any DT already spent in the ledger. After completing retraining, edit the character sheet in Foundry and reimport the statistics.
+Use `/dt retrain` to propose a change for your active character. A GM can approve using the button or set an alternative cost using **Set cost and approve**. Approval notifies the player with a button to spend the remaining cost. The button records the debit against that request and prevents repeat spending. A generic `/dt spend` only records a ledger debit; it does not advance a retraining request, so use the request's button for now. Request and approval appear as activity in the character ledger, and pending requests appear in its opening message. Apply the change in Foundry and reimport the statistics.
 
 Player applications and retraining requests have GM-only approval buttons. Configure
-`DISCORD_APPROVAL_CHANNEL_ID` as a GM channel where Kevin can create and send
-messages in a shared **Approvals** thread. Notifications link to the original
+`DISCORD_APPROVAL_CHANNEL_ID` as a GM text channel or forum where Kevin can create and send
+messages in a shared **Approvals** thread or forum post. Notifications link to the original
 request and include the same approval button. Retraining buttons approve the
-default 7 DT cost. GMs can use `/retrain approve` to set a different cost.
+default 7 DT cost. GMs can use **Set cost and approve** to set a different cost.
 If notification posting fails, Kevin reports it on the request and the original
 button remains available. Failed approval notifications are not currently retried
 automatically. Approval buttons continue to work after a bot restart. Approving a

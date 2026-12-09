@@ -116,7 +116,7 @@ and refunds and the linked actor for delivered items.
 | Try | Expected result |
 | --- | --- |
 | Run `/dt earn-income` for multiple days with a trained skill | One check sets the pay rate. The ledger shows days spent and any credits earned. A critical failure spends only one day. |
-| Request retraining, approve it as a GM, and spend in installments | The default is 7 DT and a GM can override it on approval. Only an approved request accepts spending. Completing it leaves the sheet edit to the player. |
+| Use `/dt retrain`, approve it as a GM, then use the player's payment button | The request appears in the ledger's pending approvals. Approval updates the request and notifies the player. The default cost is 7 DT and a GM can choose a different cost with the approval button. The payment button records the DT debit once. The player edits the Foundry sheet. |
 | Preview `/craft`, then confirm | The preview spends nothing. Confirmation records one roll and the stated costs for its outcome. Success delivers one item. A confirmed delivery failure refunds the actual DT and UPBs spent. |
 | Buy eight copies of an uncommon or rare consumable with `amount:8` | One confirmation debits eight unit prices in credits and 1 DT. The Foundry operation delivers eight copies. Repeating with a common item costs no DT. A confirmed delivery failure refunds the charges. |
 

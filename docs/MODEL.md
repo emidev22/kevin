@@ -357,6 +357,6 @@ Notes:
 
 ### Downtime projects and deliveries
 
-- [RetrainingProject](../src/models/retraining.py) records the requested change, status, approved cost, and days spent. A partial unique index allows one pending or approved project per character. Spending DT advances the project and debits the ledger in the same transaction.
+- [RetrainingProject](../src/models/retraining.py) records the requested change, status, approved cost, days spent, and optional Discord request message. A partial unique index allows one pending project per character. The player can debit the remaining DT using the approval notification. Earlier partial spending remains recorded. A manual `/dt spend` is a separate ledger transaction.
 - [CraftingProject](../src/models/crafting.py) stores the selected item, price, check result, and actual DT and UPB costs. A successful check links to a single inventory delivery. A confirmed delivery failure refunds the captured costs.
 - [InventoryDelivery](../src/models/inventory_delivery.py) stores the actor, exact item reference, quantity, Discord interaction and requester IDs, Starforge status, and Discord receipt state. For purchases, the linked credit debit uses the delivery's interaction ID and any DT charge is stored on the delivery row. The terminal delivery update and any refund commit together.
