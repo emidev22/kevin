@@ -20,7 +20,7 @@ async def test_approval_checks_request_identity_and_can_override_cost(monkeypatc
     monkeypatch.setattr(
         retraining.ledger, "active_character", AsyncMock(return_value=SimpleNamespace(id=project.character_id))
     )
-    monkeypatch.setattr(retraining, "latest", AsyncMock(return_value=project))
+    monkeypatch.setattr(retraining, "pending_request", AsyncMock(return_value=project))
 
     inputs = {"guild_id": 1, "role_ids": {2}, "player_id": 3, "cost": 10}
     with pytest.raises(retraining.ledger.LedgerError, match="does not match"):
@@ -64,7 +64,7 @@ async def test_spending_completes_request_and_replay_does_not_charge_again(monke
     session = MagicMock(exec=AsyncMock(return_value=lookup), commit=AsyncMock(), get=AsyncMock(return_value=project))
     monkeypatch.setattr(retraining, "lock_member", AsyncMock())
     monkeypatch.setattr(retraining.ledger, "active_character", AsyncMock(return_value=character))
-    monkeypatch.setattr(retraining, "latest", AsyncMock(return_value=project))
+    monkeypatch.setattr(retraining, "pending_request", AsyncMock(return_value=project))
 
     with pytest.raises(retraining.ledger.LedgerError, match="1 to 2 DT"):
         await retraining.spend(session, discord_id=11, days=3, interaction_id=42, project_id=project.id)

@@ -89,7 +89,9 @@ async def test_approval_from_gm_thread_updates_request_and_notifies_player():
         channel=request_channel,
     )
     request_channel.fetch_message = AsyncMock(return_value=original)
-    gm_message = SimpleNamespace(content="Request https://discord.com/channels/1/2/3", edit=AsyncMock())
+    gm_message = SimpleNamespace(
+        content="**Retraining approval requested** · <@7>\nhttps://discord.com/channels/1/2/3", edit=AsyncMock()
+    )
     guild = MagicMock(spec=discord.Guild, id=1)
     guild.get_channel_or_thread.return_value = request_channel
     interaction = SimpleNamespace(message=gm_message, guild=guild, guild_id=1)
@@ -100,3 +102,22 @@ async def test_approval_from_gm_thread_updates_request_and_notifies_player():
     gm_message.edit.assert_awaited_once()
     assert "<@7>" in request_channel.send.await_args.args[0]
     assert isinstance(request_channel.send.await_args.kwargs["view"].children[0], approvals.RetrainingPaymentButton)
+
+
+@pytest.mark.asyncio
+async def test_failed_edit_with_embedded_link_still_notifies_player():
+    channel = MagicMock(spec=discord.TextChannel)
+    channel.send = AsyncMock()
+    message = SimpleNamespace(
+        id=3,
+        channel=channel,
+        content="**Pending** · see https://discord.com/channels/1/8/9\nAwaiting GM approval.",
+        edit=AsyncMock(side_effect=discord.HTTPException(SimpleNamespace(status=403, reason="Forbidden"), "Denied")),
+    )
+    interaction = SimpleNamespace(message=message, guild_id=1)
+    await approvals.update_request_message(
+        interaction, "Approved", owner=7, request_id=uuid4(), channel_id=2, message_id=3
+    )
+    message.edit.assert_awaited_once()
+    channel.send.assert_awaited_once()
+    assert "/dt spend" not in channel.send.await_args.args[0]

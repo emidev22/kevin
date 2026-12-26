@@ -24,6 +24,30 @@ _thread_lock = asyncio.Lock()
 _MESSAGE_LINK = re.compile(r"https://(?:canary\.|ptb\.)?discord(?:app)?\.com/channels/(\d+)/(\d+)/(\d+)")
 
 
+async def request_channel(
+    interaction: discord.Interaction, channel_id: int
+) -> discord.TextChannel | discord.Thread | None:
+    """Resolve the original request channel even if it is outside the cache."""
+    guild = interaction.guild
+    if guild is None:
+        return None
+    channel = guild.get_channel_or_thread(channel_id) or await guild.fetch_channel(channel_id)
+    return channel if isinstance(channel, (discord.TextChannel, discord.Thread)) else None
+
+
+async def edit_approval(message: discord.Message, status: str, *, notification: bool = False) -> None:
+    """Update one message independently of other Discord effects."""
+    content = message.content
+    if not notification:
+        content = content.removesuffix("\nAwaiting GM approval.").removeprefix("**Pending**")
+        if message.content.startswith("**Pending**"):
+            content = "**Approved**" + content
+    try:
+        await message.edit(content=f"{content}\n{status}", view=None, allowed_mentions=discord.AllowedMentions.none())
+    except discord.HTTPException as exc:
+        log.warning("Approval message update failed ({})", exc.status)
+
+
 async def update_request_message(
     interaction: discord.Interaction,
     status: str,
@@ -33,60 +57,44 @@ async def update_request_message(
     channel_id: int | None = None,
     message_id: int | None = None,
 ) -> None:
-    """Update the original request when approval is clicked on either message."""
+    """Use saved IDs for retraining and the final link on older GM notifications."""
     message = interaction.message
-    if message is None and (channel_id is None or message_id is None):
+    notification = bool(
+        message
+        and message.content.startswith(
+            ("**Retraining approval requested**", "**Player application awaiting approval**")
+        )
+    )
+    if notification and message is not None and (channel_id is None or message_id is None):
+        match = _MESSAGE_LINK.fullmatch(message.content.rsplit("\n", 1)[-1])
+        if match and int(match[1]) == interaction.guild_id:
+            channel_id, message_id = int(match[2]), int(match[3])
+    original = message if not notification else None
+    channel = original.channel if original else None
+    if channel_id is not None and message_id is not None and (original is None or original.id != message_id):
+        original = None
+        try:
+            channel = await request_channel(interaction, channel_id)
+            if channel is not None:
+                original = await channel.fetch_message(message_id)
+        except discord.HTTPException as exc:
+            log.warning("Approval request lookup failed ({})", exc.status)
+    if original is not None:
+        await edit_approval(original, status)
+    if message is not None and message is not original:
+        await edit_approval(message, status, notification=True)
+    if owner is None or request_id is None or channel is None:
         return
-    match = _MESSAGE_LINK.search(message.content) if message is not None else None
+    view = discord.ui.View(timeout=None)
+    view.add_item(RetrainingPaymentButton(owner, request_id))
     try:
-        if match or (channel_id is not None and message_id is not None):
-            if match:
-                guild_id, channel_id, message_id = map(int, match.groups())
-            else:
-                guild_id = interaction.guild_id
-            if (
-                interaction.guild is None
-                or interaction.guild.id != guild_id
-                or channel_id is None
-                or message_id is None
-            ):
-                return
-            channel = interaction.guild.get_channel_or_thread(channel_id) or await interaction.guild.fetch_channel(
-                channel_id
-            )
-            if not isinstance(channel, (discord.TextChannel, discord.Thread)):
-                return
-            original = await channel.fetch_message(message_id)
-            content = original.content.split("\nAwaiting GM approval.")[0].replace("**Pending**", "**Approved**")
-            await original.edit(
-                content=f"{content}\n{status}",
-                view=None,
-                allowed_mentions=discord.AllowedMentions.none(),
-            )
-        else:
-            assert message is not None
-            original = message
-            content = message.content.split("\nAwaiting GM approval.")[0].replace("**Pending**", "**Approved**")
-            await message.edit(
-                content=f"{content}\n{status}",
-                view=None,
-                allowed_mentions=discord.AllowedMentions.none(),
-            )
-        if match and message is not None:
-            await message.edit(
-                content=f"{message.content}\n{status}", view=None, allowed_mentions=discord.AllowedMentions.none()
-            )
-        if owner is not None and request_id is not None:
-            view = discord.ui.View(timeout=None)
-            view.add_item(RetrainingPaymentButton(owner, request_id))
-            await original.channel.send(
-                f"<@{owner}> Your retraining request was approved. "
-                "Spend the DT using this button or record it manually with `/dt spend`.",
-                view=view,
-                allowed_mentions=discord.AllowedMentions(everyone=False, roles=False, users=True),
-            )
+        await channel.send(
+            f"<@{owner}> Your retraining request was approved. Use this button to spend the DT for this request.",
+            view=view,
+            allowed_mentions=discord.AllowedMentions(everyone=False, roles=False, users=True),
+        )
     except discord.HTTPException as exc:
-        log.warning("Approval message update failed ({})", exc.status)
+        log.warning("Retraining payment notification failed ({})", exc.status)
 
 
 class ApprovalButton(
@@ -124,6 +132,7 @@ class ApprovalButton(
             return
         await interaction.response.defer()
         approved = False
+        project = None
         try:
             async with async_session_maker() as session:
                 if self.kind == "retrain":
@@ -157,6 +166,8 @@ class ApprovalButton(
                     message,
                     owner=self.owner if self.kind == "retrain" else None,
                     request_id=self.request_id if self.kind == "retrain" else None,
+                    channel_id=project.request_channel_id if project is not None else None,
+                    message_id=project.request_message_id if project is not None else None,
                 )
         if approved or message == "Application approved.":
             interaction.client.dispatch("campaign_work_added")
