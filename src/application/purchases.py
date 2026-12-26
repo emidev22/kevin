@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 
 from sqlmodel import select
 
-from src.application import ledger, shop_catalog
+from src.application import ledger, payments, shop_catalog
 from src.application.campaign_access import lock_member
 from src.models.character import Character
 from src.models.inventory_delivery import InventoryDelivery
@@ -157,11 +157,9 @@ async def refund_failed_delivery(session: AsyncSession, delivery: InventoryDeliv
     ):
         if not amount:
             continue
-        balance = ledger.balance(character, resource) + amount
-        if balance > ledger.MAX_BALANCE:
-            raise ledger.LedgerError(f"The purchase refund would exceed the supported {resource.value} balance.")
-        setattr(character, resource.value, balance)
-        session.add(
+        payments.credit(
+            session,
+            character,
             LedgerTransaction(
                 character_id=character.id,
                 resource=resource,
@@ -170,5 +168,5 @@ async def refund_failed_delivery(session: AsyncSession, delivery: InventoryDeliv
                 description=f"Purchase refund · {delivery.item_name or delivery.item_ref}",
                 user_notes=f"Foundry delivery {delivery.id} failed.",
                 authorizer_discord_id=owner_id,
-            )
+            ),
         )

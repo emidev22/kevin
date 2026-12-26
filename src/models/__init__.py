@@ -13,7 +13,7 @@ from src.models.player import Player
 from src.models.registration import Registration
 from src.models.retraining import RetrainingProject
 from src.models.skills import CharacterSkill, ProficiencyRank, SkillType
-from src.models.transaction import LedgerTransaction, TransactionType
+from src.models.transaction import LedgerTransaction, PendingPayment, TransactionType
 
 __all__ = [
     "BaseTable",
@@ -34,6 +34,7 @@ __all__ = [
     "LedgerTransaction",
     "Mission",
     "MissionSlot",
+    "PendingPayment",
     "Player",
     "ProficiencyRank",
     "Registration",

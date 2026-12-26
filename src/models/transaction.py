@@ -67,3 +67,16 @@ class LedgerTransaction(BaseTable, table=True):
     # Relationships
     character: Mapped[Character] = Relationship(back_populates="transactions")
     cycle: Mapped[Cycle | None] = Relationship(sa_relationship=relationship("Cycle"))
+
+
+class PendingPayment(BaseTable, table=True):
+    """A confirmed payout waiting for enough room in a character balance."""
+
+    character_id: UUID = Field(foreign_key="characters.id", index=True)
+    resource: ResourceType = Field(sa_type=AutoString)
+    amount: int
+    transaction_type: TransactionType = Field(sa_type=AutoString)
+    description: str
+    user_notes: str | None = None
+    authorizer_discord_id: int = Field(sa_type=BigInteger)
+    interaction_id: int | None = Field(default=None, sa_type=BigInteger)

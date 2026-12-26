@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING
 
 from discord.ext import commands
 
-from src.application import character_lifecycle, inventory_delivery, onboarding
+from src.application import character_lifecycle, inventory_delivery, onboarding, payments
 from src.config import settings
 from src.database import async_session_maker
 from src.integrations.foundry import FoundryClient
@@ -96,6 +96,9 @@ class GlobalUpdateClockCog(commands.Cog):
     async def has_pending_work(self) -> bool:
         """Find work awaiting execution, status, or receipt publication."""
         before = datetime.now(UTC)
+        async with async_session_maker() as session:
+            if await payments.payable(session):
+                return True
         if settings.FOUNDRY_MIDDLEWARE_URL:
             async with async_session_maker() as session:
                 if await inventory_delivery.due_deliveries(session, before):
@@ -114,7 +117,7 @@ class GlobalUpdateClockCog(commands.Cog):
         """Process bounded batches based on the records Kevin already tracks."""
         before = datetime.now(UTC)
         guild = self.campaign_guild()
-        jobs = []
+        jobs = [self.retry_payments()]
         if settings.FOUNDRY_MIDDLEWARE_URL:
             jobs.append(self.update_inventory(guild, before))
             jobs.append(self.retry_folder_moves(before))
@@ -126,6 +129,17 @@ class GlobalUpdateClockCog(commands.Cog):
         for result in await asyncio.gather(*jobs, return_exceptions=True):
             if isinstance(result, Exception):
                 log.warning("Global Update Clock task could not finish ({})", type(result).__name__)
+
+    async def retry_payments(self) -> None:
+        """Settle eligible proceeds and refunds independently."""
+        async with async_session_maker() as session:
+            ids = await payments.payable(session)
+        for payment_id in ids:
+            try:
+                async with async_session_maker() as session:
+                    await payments.apply(session, payment_id)
+            except Exception:
+                log.exception("Could not apply pending payment {}", payment_id)
 
     async def retry_provisioning(self, guild: discord.Guild | None, before: datetime) -> None:
         """Recover approved Foundry player setup by its reservation IDs."""

@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Any
 
 from sqlmodel import select
 
-from src.application import ledger, shop_catalog
+from src.application import ledger, payments, shop_catalog
 from src.application.campaign_access import lock_member
 from src.application.character_statistics import cached_statistics, roll_d20
 from src.application.downtime_rules import LEVEL_DCS, PAY_RATES
@@ -81,21 +81,23 @@ def record(
 ) -> None:
     """Stage a crafting ledger entry and balance change in the current transaction."""
     new_balance = ledger.balance(character, resource) + amount
+    entry = LedgerTransaction(
+        character_id=character.id,
+        resource=resource,
+        amount=amount,
+        transaction_type=TransactionType.DOWNTIME if amount < 0 else TransactionType.GAIN,
+        description=description,
+        user_notes=f"{project.item_name[:150]} · Project {project.id.hex[:8]}",
+        authorizer_discord_id=discord_id,
+        interaction_id=interaction_id,
+    )
+    if amount > 0:
+        payments.credit(session, character, entry)
+        return
     if not 0 <= new_balance <= ledger.MAX_BALANCE:
         raise ledger.LedgerError(f"The resulting {resource.value} balance is outside the supported range.")
     setattr(character, resource.value, new_balance)
-    session.add(
-        LedgerTransaction(
-            character_id=character.id,
-            resource=resource,
-            amount=amount,
-            transaction_type=TransactionType.DOWNTIME if amount < 0 else TransactionType.GAIN,
-            description=description,
-            user_notes=f"{project.item_name[:150]} · Project {project.id.hex[:8]}",
-            authorizer_discord_id=discord_id,
-            interaction_id=interaction_id,
-        )
-    )
+    session.add(entry)
 
 
 async def quote(

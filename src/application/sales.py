@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 
 from sqlmodel import col, select
 
-from src.application import ledger, shop_catalog
+from src.application import ledger, payments, shop_catalog
 from src.application.campaign_access import lock_member
 from src.integrations.foundry import FoundryClientError
 from src.models.character import Character
@@ -142,10 +142,9 @@ async def settle(session: AsyncSession, delivery: InventoryDelivery) -> None:
     await lock_member(session, delivery.requested_by)
     character = await session.get(Character, delivery.character_id)
     assert character is not None
-    if character.credits + delivery.sale_credits > ledger.MAX_BALANCE:
-        raise ledger.LedgerError("Sale payout exceeds the credit limit.")
-    character.credits += delivery.sale_credits
-    session.add(
+    payments.credit(
+        session,
+        character,
         LedgerTransaction(
             character_id=character.id,
             resource=ResourceType.CREDITS,
@@ -155,5 +154,5 @@ async def settle(session: AsyncSession, delivery: InventoryDelivery) -> None:
             user_notes=delivery.note,
             authorizer_discord_id=delivery.requested_by,
             interaction_id=delivery.interaction_id,
-        )
+        ),
     )
