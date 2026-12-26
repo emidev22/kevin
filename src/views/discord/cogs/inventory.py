@@ -15,11 +15,13 @@ from src.application import inventory_delivery, ledger, shop_catalog
 from src.config import settings
 from src.database import async_session_maker
 from src.integrations.foundry import FoundryClient, FoundryClientError
+from src.utils import log
 from src.views.discord.character_ledgers import try_publish_inventory_receipt
 from src.views.discord.inventory_handoff import handoff_delivery
 from src.views.discord.permissions import roles
 
 if TYPE_CHECKING:
+    from src.integrations.foundry.models import Item
     from src.models.inventory_delivery import InventoryDelivery
 
 
@@ -31,8 +33,78 @@ def delivery_line(delivery: InventoryDelivery) -> str:
     return f"{action} {delivery.quantity} x {item} · **{delivery.status}**{detail}"
 
 
+def inventory_pages(items: list[Item]) -> list[str]:
+    """Format a Foundry inventory into Discord-sized pages."""
+    lines = []
+    for item in sorted(items, key=lambda entry: (entry.name.casefold(), entry.id)):
+        name = discord.utils.escape_markdown(item.name[:128])
+        details = [f"Qty {item.quantity}" if item.quantity is not None else "Qty unavailable", item.type]
+        if item.level is not None:
+            details.append(f"Level {item.level}")
+        if item.rarity:
+            details.append(item.rarity)
+        lines.append(f"• **{name}** · " + " · ".join(discord.utils.escape_markdown(part[:40]) for part in details))
+
+    pages: list[str] = []
+    current = ""
+    for line in lines:
+        candidate = f"{current}\n{line}" if current else line
+        if len(candidate) > 1700:
+            pages.append(current)
+            current = line
+        else:
+            current = candidate
+    if current:
+        pages.append(current)
+    return pages or ["No items in this Foundry inventory."]
+
+
+class InventoryPages(discord.ui.View):
+    """Navigate a public snapshot of a character's Foundry inventory."""
+
+    def __init__(self, character_name: str, items: list[Item]) -> None:
+        super().__init__(timeout=180)
+        self.character_name = discord.utils.escape_markdown(character_name[:100])
+        self.items = items
+        self.pages = inventory_pages(items)
+        self.index = 0
+        self.update_buttons()
+
+    def update_buttons(self) -> None:
+        """Enable only the page transitions available from the current page."""
+        self.previous.disabled = self.index == 0
+        self.next_page.disabled = self.index == len(self.pages) - 1
+
+    def content(self) -> str:
+        """Render the active page with character and inventory context."""
+        count = len(self.items)
+        total = f"{count} entry" if count == 1 else f"{count} entries"
+        return (
+            f"**{self.character_name} · Foundry inventory** · {total} · "
+            f"Page {self.index + 1}/{len(self.pages)}\n{self.pages[self.index]}"
+        )
+
+    @discord.ui.button(label="Previous", style=discord.ButtonStyle.secondary)
+    async def previous(self, interaction: discord.Interaction, button: discord.ui.Button[discord.ui.View]) -> None:
+        """Show the previous inventory page."""
+        self.index -= 1
+        self.update_buttons()
+        await interaction.response.edit_message(
+            content=self.content(), view=self, allowed_mentions=discord.AllowedMentions.none()
+        )
+
+    @discord.ui.button(label="Next", style=discord.ButtonStyle.secondary)
+    async def next_page(self, interaction: discord.Interaction, button: discord.ui.Button[discord.ui.View]) -> None:
+        """Show the next inventory page."""
+        self.index += 1
+        self.update_buttons()
+        await interaction.response.edit_message(
+            content=self.content(), view=self, allowed_mentions=discord.AllowedMentions.none()
+        )
+
+
 class InventoryCog(commands.GroupCog, group_name="inventory", group_description="Track Foundry inventory deliveries"):
-    """Submit inventory requests and expose recent delivery outcomes."""
+    """View Foundry inventory and submit tracked delivery requests."""
 
     def __init__(self, bot: commands.Bot) -> None:
         self.bot = bot
@@ -168,6 +240,50 @@ class InventoryCog(commands.GroupCog, group_name="inventory", group_description=
             f"{delivery_line(delivery)}\nUse `/inventory deliveries` to check its progress.",
             allowed_mentions=discord.AllowedMentions.none(),
         )
+
+    @app_commands.command(name="view", description="View a character's current Foundry inventory.")
+    @app_commands.describe(player="Target player. Defaults to you; only GMs can view another player's inventory.")
+    async def view(self, interaction: discord.Interaction, player: discord.Member | None = None) -> None:
+        """Display the selected active character's live Foundry inventory."""
+        owner_id = player.id if player else interaction.user.id
+        try:
+            ledger.authorize(interaction.guild_id, roles(interaction.user), interaction.user.id, owner_id)
+        except ledger.LedgerError as exc:
+            await interaction.response.send_message(str(exc))
+            return
+        await interaction.response.defer()
+        try:
+            async with async_session_maker() as session:
+                character = await ledger.active_character(session, owner_id)
+        except ledger.LedgerError as exc:
+            await interaction.followup.send(str(exc))
+            return
+        if not character.foundry_actor_id:
+            await interaction.followup.send("That character does not have a linked Foundry actor.")
+            return
+        if not settings.FOUNDRY_MIDDLEWARE_URL:
+            await interaction.followup.send(
+                "Foundry inventory is unavailable because the middleware is not configured."
+            )
+            return
+        try:
+            async with asyncio.timeout(10):
+                async with FoundryClient(
+                    settings.FOUNDRY_MIDDLEWARE_URL, settings.FOUNDRY_API_KEY.get_secret_value()
+                ) as client:
+                    items = await client.inventory.list(character.foundry_actor_id)
+        except (FoundryClientError, TimeoutError) as exc:
+            log.warning("Foundry inventory read failed ({})", type(exc).__name__)
+            await interaction.followup.send("Could not read Foundry inventory right now. Try again shortly.")
+            return
+
+        view = InventoryPages(character.name, items)
+        if len(view.pages) > 1:
+            await interaction.followup.send(
+                view.content(), view=view, allowed_mentions=discord.AllowedMentions.none()
+            )
+        else:
+            await interaction.followup.send(view.content(), allowed_mentions=discord.AllowedMentions.none())
 
     @app_commands.command(name="deliveries", description="Show recent deliveries for an active character.")
     async def deliveries(self, interaction: discord.Interaction, player: discord.Member | None = None) -> None:
