@@ -119,7 +119,7 @@ class InventoryCog(commands.GroupCog, group_name="inventory", group_description=
         choices = []
         for item in items:
             level = f"Level {item.level} · " if item.level is not None else ""
-            suffix = f" · {level}{item.pack_id[:40]}"
+            suffix = f" · {level}"
             if variants[item.name, item.level, item.pack_id] > 1:
                 suffix += f" · {item.uuid[-8:]}"
             choices.append(
