@@ -8,6 +8,7 @@ from src.models.crafting import CraftingProject
 from src.models.cycle import Cycle, CycleInterest, CycleStatus
 from src.models.foundry_compendium import FoundryCompendiumImage, FoundryCompendiumItem
 from src.models.inventory_delivery import InventoryDelivery
+from src.models.mission import Mission, MissionSlot
 from src.models.player import Player
 from src.models.registration import Registration
 from src.models.retraining import RetrainingProject
@@ -31,6 +32,8 @@ __all__ = [
     "FoundryCompendiumItem",
     "InventoryDelivery",
     "LedgerTransaction",
+    "Mission",
+    "MissionSlot",
     "Player",
     "ProficiencyRank",
     "Registration",

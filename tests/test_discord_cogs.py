@@ -43,6 +43,8 @@ async def test_command_extensions_register_cogs_and_groups() -> None:
 
         command_names = {command.name for command in bot.tree.get_commands()}
         assert "sell" in command_names
+        mission_group = bot.tree.get_command("mission")
+        assert {command.name for command in mission_group.commands} == {"publish", "refresh", "cancel"}
         assert {parameter.name for parameter in bot.tree.get_command("buy").parameters} == {
             "item",
             "amount",

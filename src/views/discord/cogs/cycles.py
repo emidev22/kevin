@@ -13,10 +13,13 @@ from sqlalchemy import func
 from sqlmodel import col, select
 
 from src.application import campaign_access, cycles
+from src.application.missions import MissionError
 from src.config import settings
 from src.database import async_session_maker
 from src.models.cycle import Cycle, CycleInterest, CycleStatus
+from src.models.mission import Mission
 from src.utils import log
+from src.views.discord.cogs import missions
 from src.views.discord.permissions import roles
 
 _announcement_lock = asyncio.Lock()
@@ -281,6 +284,13 @@ class CyclesCog(commands.GroupCog, group_name="cycle", group_description="Manage
         result = f"Cycle {cycle.number} closed."
         if not await refresh_cycle_announcement(self.bot, cycle):
             result += " The announcement could not be updated."
+        async with async_session_maker() as session:
+            ids = (await session.exec(select(Mission.id).where(Mission.cycle_id == cycle.id))).all()
+        for mission_id in ids:
+            try:
+                await missions.refresh(self.bot, mission_id)
+            except (discord.HTTPException, MissionError):
+                result += f" Use /mission refresh for `{mission_id}`."
         await interaction.followup.send(result)
 
     @app_commands.command(name="extend", description="Extend the current cycle deadline (GM only).")

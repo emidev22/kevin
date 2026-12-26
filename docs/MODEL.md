@@ -217,10 +217,16 @@ Enum values:
 Relationships:
 - `milestones`: list of `CohortMilestone`
 
-Cycle commands open a cycle as `ACTIVE`, validate its inclusive date range, and close it as `COMPLETED`. The service serializes lifecycle and interest changes with a PostgreSQL advisory lock. The remaining enum phases are present in the model but are not used as automatic phases by this workflow. Mission management remains planned.
+Cycle commands open a cycle as `ACTIVE`, validate its inclusive date range, and close it as `COMPLETED`. The service serializes lifecycle and interest changes with a PostgreSQL advisory lock. The remaining enum phases are present in the model but are not used as automatic phases by this workflow.
 
 ### `CycleInterest`
 Defined in [src/models/cycle.py](../src/models/cycle.py). Each row records one registered player's interest in a cycle using required `cycle_id` and `player_id` foreign keys. A unique constraint permits at most one row per player and cycle. Removing interest deletes that row; closing the cycle preserves recorded interest.
+
+### `Mission` and `MissionSlot`
+
+[Mission models](../src/models/mission.py) store the original cycle, eligible cohort, assigned GM Discord ID, title, hook, capacity, cancellation flag, and optional announcement and thread IDs. A cohort merge moves missions to the receiving cohort.
+
+A slot references a player and a mission. Its composite foreign key enforces the mission's cycle, and a unique constraint limits each player to one slot per cycle. The GM assignment consumes no slot. The signup service uses the cycle advisory lock to check capacity and eligibility before changing a slot. Leaving or cancellation removes slots. Cycle closure preserves the final roster. Actual attendance is a separate planned record.
 
 ### `Cohort`
 Defined in [src/models/cohort.py](../src/models/cohort.py).

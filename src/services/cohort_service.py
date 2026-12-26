@@ -2,10 +2,11 @@
 
 from typing import TYPE_CHECKING
 
-from sqlmodel import col, func, select
+from sqlmodel import col, func, select, update
 
 from src.models.character import Character
 from src.models.cohort import Cohort, CohortMilestone
+from src.models.mission import Mission
 from src.models.player import Player
 
 if TYPE_CHECKING:
@@ -51,6 +52,7 @@ class CohortService:
         await session.exec(
             CohortMilestone.__table__.update().where(CohortMilestone.cohort_id == source.id).values(cohort_id=target.id)  # pyright: ignore[reportAttributeAccessIssue]
         )
+        await session.exec(update(Mission).where(col(Mission.cohort_id) == source.id).values(cohort_id=target.id))
         await session.delete(source)
         await session.commit()
 

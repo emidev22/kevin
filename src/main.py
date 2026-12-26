@@ -22,6 +22,7 @@ DISCORD_EXTENSIONS = (
     "src.views.discord.cogs.resources",
     "src.views.discord.cogs.shopping",
     "src.views.discord.cogs.inventory",
+    "src.views.discord.cogs.missions",
     "src.views.discord.cogs.update_clock",
     "src.views.discord.cogs.health",
     "src.views.discord.cogs.info",

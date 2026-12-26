@@ -13,7 +13,7 @@ Kevin is the campaign orchestration service in the [TIC project hub](https://git
 
 ## Status
 
-Kevin provides onboarding, cohort and character lookup, cycle announcements and participation interest, Foundry provisioning, and public resource ledgers. Character commands support importing Foundry statistics, rolling checks, earning income, retraining, crafting, buying equipment, and tracking Foundry inventory deliveries. The Shop Catalog caches Foundry equipment and the AoN reference compendium supports async rules search. Mission workflows, Cyclotron scheduling, cycle closure summaries and inactivity checks, equipment trades, Discord compendium lookup, and Infosphere integration are planned work.
+Kevin provides onboarding, cohort and character lookup, cycle announcements, participation interest, mission publication and signups, Foundry provisioning, and public resource ledgers. Character commands support importing Foundry statistics, rolling checks, earning income, retraining, crafting, buying equipment, and tracking Foundry inventory deliveries. The Shop Catalog caches Foundry equipment and the AoN reference compendium supports async rules search. Mission attendance, Cyclotron scheduling, cycle closure summaries and inactivity checks, equipment trades, Discord compendium lookup, and Infosphere integration are planned work.
 
 - [Roadmap and domain requirements](ROADMAP.md)
 - [Repository handoff and verification status](AGENTS.md)
@@ -75,6 +75,10 @@ Basic Discord commands:
 * `/cycle open` opens a cycle with inclusive dates, a directive and rules. Enter `dd-mm` for the next occurrence or `dd-mm-yyyy` for an explicit date, including a past date. `/cycle extend` accepts the same date input; `/cycle close` closes the cycle. Players can toggle interest on the announcement, which shows counts by cohort; their confirmations are private. `/cycle status` also shows the counts. Configure `DISCORD_CYCLE_CHANNEL_ID` and `DISCORD_CYCLE_NOTIFY_ROLE_ID`, and use `/cycle publish` if posting failed.
   Set `CYCLE_TIMEZONE` to the campaign's IANA time zone (default `UTC`); cycle dates start at 00:00 and end at 23:59 in that zone, and Discord displays absolute and relative timestamps. Single-digit days and months are accepted. Yearless dates resolve to the next occurrence, including today; a four-digit year specifies the exact date. If Discord posting fails, the cycle remains open and `/cycle publish` retries it.
 * `/register player` submits your application for GM review. Users with a configured GM role are approved automatically.
+* GMs can use `/mission publish` with a title, hook, cohort, and capacity of 1–25. The optional `gm` defaults to the publisher. Kevin posts in the cycle channel and opens a discussion thread. Give Kevin permission to create public threads there.
+* Players use **Join**, **Leave**, or **Switch** on the destination announcement. Joining requires an active character in the eligible cohort. A player can hold one slot per cycle, independently of GM assignments. Closing the cycle ends signups.
+* Save the mission ID from publication. Use `/mission refresh` to retry a Discord update. The assigned GM can use `/mission cancel` to release the roster.
+
 * GMs use `/register pending`, `/register approve`, `/register reject`, and `/register retry`.
 * `/register character name:<name>` automatically registers your active character and creates a blank named actor in your personal Foundry folder. Rerun it to resume setup if Foundry was unavailable.
 * Edit the actor in Foundry and discuss statblock review directly with your GM.
