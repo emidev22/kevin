@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
+import asyncio
 from uuid import UUID
 
 import discord
 from discord import app_commands
 from discord.ext import commands
-from sqlmodel import select
 
 from src.application import ledger, missions
 from src.application.campaign_access import can_review
@@ -34,14 +34,13 @@ def announcement(mission: Mission, cycle: Cycle, cohort: Cohort, roster: list[in
     )
 
 
-async def refresh(client: discord.Client, mission_id: UUID) -> str:
-    """Serialize edits per mission and reuse the saved message and discussion."""
-    channel_id = settings.DISCORD_CYCLE_CHANNEL_ID
-    channel = client.get_channel(channel_id) if channel_id else None
-    if not isinstance(channel, discord.TextChannel):
-        raise missions.MissionError("The cycle announcement channel is unavailable.")
+_refresh_lock = asyncio.Lock()
+
+
+async def publish_announcement(channel: discord.TextChannel, mission_id: UUID) -> discord.Message | None:
+    """Read a roster snapshot, then publish outside the database transaction."""
     async with async_session_maker() as session:
-        mission = (await session.exec(select(Mission).where(Mission.id == mission_id).with_for_update())).first()
+        mission = await session.get(Mission, mission_id)
         if mission is None:
             raise missions.MissionError("Mission not found.")
         cycle = await session.get(Cycle, mission.cycle_id)
@@ -49,20 +48,58 @@ async def refresh(client: discord.Client, mission_id: UUID) -> str:
         assert cycle is not None and cohort is not None
         content = announcement(mission, cycle, cohort, await missions.roster(session, mission.id))
         view = SignupView() if not mission.cancelled and cycle.status == CycleStatus.ACTIVE else None
-        mentions = discord.AllowedMentions.none()
-        if mission.announcement_id is None:
-            if view is None:
-                return "This mission closed before publication."
-            message = await channel.send(content, view=view, allowed_mentions=mentions)
-            mission.announcement_id = message.id
-            await session.commit()
+        message_id = mission.announcement_id
+    mentions = discord.AllowedMentions.none()
+    if message_id is not None:
+        message = await channel.fetch_message(message_id)
+        await message.edit(content=content, view=view, allowed_mentions=mentions)
+        return message
+    if view is None:
+        return None
+    message = await channel.send(content, view=view, allowed_mentions=mentions)
+    async with async_session_maker() as session:
+        saved = await session.get(Mission, mission_id)
+        assert saved is not None
+        saved.announcement_id = message.id
+        await session.commit()
+    return message
+
+
+async def ensure_discussion(channel: discord.TextChannel, mission_id: UUID, message: discord.Message) -> None:
+    """Recover the thread by its starter message ID before creating one."""
+    async with async_session_maker() as session:
+        mission = await session.get(Mission, mission_id)
+        if mission is None or mission.cancelled or mission.thread_id is not None:
+            return
+        title = mission.title[:100]
+    thread = message.thread
+    if thread is None:
+        try:
+            existing = await channel.guild.fetch_channel(message.id)
+        except discord.NotFound:
+            thread = await message.create_thread(name=title)
         else:
-            message = await channel.fetch_message(mission.announcement_id)
-            await message.edit(content=content, view=view, allowed_mentions=mentions)
-        if not mission.cancelled and mission.thread_id is None:
-            thread = message.thread or await message.create_thread(name=mission.title[:100])
-            mission.thread_id = thread.id
-            await session.commit()
+            if not isinstance(existing, discord.Thread):
+                raise missions.MissionError("The discussion channel is unavailable.")
+            thread = existing
+    async with async_session_maker() as session:
+        saved = await session.get(Mission, mission_id)
+        assert saved is not None
+        saved.thread_id = thread.id
+        await session.commit()
+
+
+async def refresh(client: discord.Client, mission_id: UUID) -> str:
+    """Serialize publication and repair within the running bot."""
+    channel_id = settings.DISCORD_CYCLE_CHANNEL_ID
+    channel = client.get_channel(channel_id) if channel_id else None
+    if not isinstance(channel, discord.TextChannel):
+        raise missions.MissionError("The cycle announcement channel is unavailable.")
+    async with _refresh_lock:
+        message = await publish_announcement(channel, mission_id)
+        if message is None:
+            return "This mission closed before publication."
+        await ensure_discussion(channel, mission_id, message)
         return message.jump_url
 
 
@@ -80,6 +117,13 @@ class SignupView(discord.ui.View):
 
     def __init__(self) -> None:
         super().__init__(timeout=None)
+    async def interaction_check(self, interaction: discord.Interaction) -> bool:
+        """Check the invoking GM's current campaign role."""
+        if can_review(interaction.guild_id, roles(interaction.user)):
+            return True
+        await interaction.response.send_message("GM access required.")
+        return False
+
 
     async def change(self, interaction: discord.Interaction, action: missions.Action) -> None:
         """Commit the roster before updating the affected announcements."""
@@ -116,13 +160,6 @@ class SignupView(discord.ui.View):
 
 class MissionsCog(commands.GroupCog, group_name="mission", group_description="Manage campaign missions"):
     """Publish and maintain GM-run missions."""
-
-    async def interaction_check(self, interaction: discord.Interaction) -> bool:
-        """Check the invoking GM's current campaign role."""
-        if can_review(interaction.guild_id, roles(interaction.user)):
-            return True
-        await interaction.response.send_message("GM access required.")
-        return False
 
     async def cohort_choices(self, interaction: discord.Interaction, current: str) -> list[app_commands.Choice[str]]:
         """Suggest campaign cohorts for the mission."""
