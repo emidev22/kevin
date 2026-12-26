@@ -70,6 +70,8 @@ links, including when multiple Foundry variants share one reference page.
 
 `/buy` quotes listed equipment at the catalog price in credits per copy for characters at or above the item’s level. Players can specify an amount. Uncommon and rare items cost 1 DT per purchase regardless of amount. Confirmation charges the ledger and queues the exact item for Foundry delivery. Add location, event, special stock and approval rules after the initial purchase workflow is verified live. Use the same Foundry UUID for reward grants, loot claims, and inventory delivery.
 
+`/sell` quotes half the total catalog price and pays after confirmed Foundry removal. Verify a partial stack sale and a failed removal live. Location pricing remains open.
+
 Players can view their own live Foundry inventory. GMs can also view another player's inventory. Anyone in the campaign server can grant or remove items for either character. Kevin persists and tracks delivery requests using stable operation IDs. Fluxgate applies queued changes from eligible Foundry browsers. Confirmed failed purchases and crafting deliveries generate compensating ledger entries. The live inventory check showed 11 entries on one page with stack quantities and item details. Verify multiple pages and GM targeting in Discord. Earn Income, Retraining, Craft, and Buy still need a live Discord acceptance pass. For Craft and Buy, also verify delivery and refunds against a disposable Foundry world.
 
 Use actual mission attendees as the initial eligible recipients for rewards and loot. Approval of the party report releases the base allowance. Settle GM-approved loot separately using the TIC compensation formula, with rounding still open.

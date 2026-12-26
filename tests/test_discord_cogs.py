@@ -42,6 +42,7 @@ async def test_command_extensions_register_cogs_and_groups() -> None:
             await bot.load_extension(extension)
 
         command_names = {command.name for command in bot.tree.get_commands()}
+        assert "sell" in command_names
         assert {parameter.name for parameter in bot.tree.get_command("buy").parameters} == {
             "item",
             "amount",
@@ -61,7 +62,13 @@ async def test_command_extensions_register_cogs_and_groups() -> None:
         assert {"cohorts", "hello", "register", "info", "status"} <= command_names
         inventory_group = bot.tree.get_command("inventory")
         assert isinstance(inventory_group, app_commands.Group)
-        assert {command.name for command in inventory_group.commands} == {"grant", "remove", "view", "deliveries"}
+        assert {command.name for command in inventory_group.commands} == {
+            "grant",
+            "remove",
+            "check",
+            "view",
+            "deliveries",
+        }
         for name in ("grant", "remove"):
             command = inventory_group.get_command(name)
             assert isinstance(command, app_commands.Command)

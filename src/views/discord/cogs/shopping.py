@@ -4,9 +4,11 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
-from src.application import ledger, purchases, shop_catalog
+from src.application import ledger, purchases, sales, shop_catalog
 from src.config import settings
 from src.database import async_session_maker
+from src.integrations.foundry import FoundryClient
+from src.views.discord.cogs.inventory import removal_choices
 from src.views.discord.inventory_handoff import handoff_delivery
 
 Amount = app_commands.Range[int, 1, ledger.MAX_BALANCE]
@@ -66,6 +68,52 @@ class BuyConfirmation(discord.ui.View):
             await handoff_delivery(delivery.id)
 
 
+def sale_client() -> FoundryClient:
+    """Connect to the live inventory for a sale."""
+    if not settings.FOUNDRY_MIDDLEWARE_URL:
+        raise ledger.LedgerError("Foundry inventory is unavailable.")
+    return FoundryClient(settings.FOUNDRY_MIDDLEWARE_URL, settings.FOUNDRY_API_KEY.get_secret_value())
+
+
+class SellConfirmation(discord.ui.View):
+    """Confirm the seller's quoted stack and payout."""
+
+    def __init__(self, interaction: discord.Interaction, offered: sales.SaleQuote, comment: str | None) -> None:
+        super().__init__(timeout=180)
+        self.seller = interaction.user.id
+        self.request_id = interaction.id
+        self.offered = offered
+        self.comment = comment
+
+    @discord.ui.button(label="Confirm sale", style=discord.ButtonStyle.primary)
+    async def sell(self, interaction: discord.Interaction, button: discord.ui.Button[discord.ui.View]) -> None:
+        """Queue removal and let delivery reconciliation handle payment."""
+        if interaction.user.id != self.seller or interaction.guild_id != settings.DISCORD_GUILD_ID:
+            await interaction.response.send_message("Only the seller can confirm this quote.")
+            return
+        await interaction.response.defer()
+        try:
+            async with sale_client() as client, async_session_maker() as session:
+                delivery = await sales.confirm(
+                    session, client.inventory, self.seller, self.request_id, self.offered, self.comment
+                )
+        except ledger.LedgerError as exc:
+            self.stop()
+            await interaction.edit_original_response(content=str(exc), view=None)
+            return
+        if delivery is None:
+            return
+        self.stop()
+        interaction.client.dispatch("campaign_work_added")
+        try:
+            await interaction.edit_original_response(
+                content=f"Sale queued. Kevin will pay {self.offered.payout:,} credits after Foundry confirms removal.",
+                view=None,
+            )
+        finally:
+            await handoff_delivery(delivery.id)
+
+
 class ShoppingCog(commands.Cog):
     """Let players buy eligible catalog items for their active character."""
 
@@ -94,6 +142,31 @@ class ShoppingCog(commands.Cog):
                 )
             )
         return choices
+
+    @app_commands.command(name="sell", description="Sell items from your Foundry inventory at half catalog price.")
+    @app_commands.autocomplete(item=removal_choices)
+    @app_commands.describe(amount="Number of copies to sell", comment="Optional comment for the ledger and Foundry")
+    async def sell(
+        self, interaction: discord.Interaction, item: str, amount: Amount = 1, comment: Comment | None = None
+    ) -> None:
+        """Preview a sale using the active character's live inventory."""
+        if interaction.guild_id is None or interaction.guild_id != settings.DISCORD_GUILD_ID:
+            await interaction.response.send_message("Use this command in the campaign server.")
+            return
+        await interaction.response.defer()
+        try:
+            async with sale_client() as client, async_session_maker() as session:
+                offered = await sales.quote(session, client.inventory, interaction.user.id, item, amount)
+        except ledger.LedgerError as exc:
+            await interaction.followup.send(str(exc))
+            return
+        name = discord.utils.escape_markdown(offered.name[:200])
+        await interaction.followup.send(
+            f"**{amount:,} x {name}** · Catalog price {offered.unit_price:,} credits each\n"
+            f"Sale payout: **{offered.payout:,} credits** after Foundry removes the items.",
+            view=SellConfirmation(interaction, offered, comment),
+            allowed_mentions=discord.AllowedMentions.none(),
+        )
 
     @app_commands.command(name="buy", description="Preview and confirm an equipment purchase.")
     @app_commands.autocomplete(item=item_choices)
@@ -124,5 +197,5 @@ class ShoppingCog(commands.Cog):
 
 
 async def setup(bot: commands.Bot) -> None:
-    """Register the purchase command."""
+    """Register purchase and sale commands."""
     await bot.add_cog(ShoppingCog())

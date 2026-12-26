@@ -143,6 +143,7 @@ class Item(BaseModel):
     uuid: str
     name: str
     type: str
+    source_uuid: str | None = None
     quantity: int | None = None
     level: int | None = None
     rarity: str | None = None

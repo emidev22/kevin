@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import asyncio
+import io
 from collections import Counter
+from html.parser import HTMLParser
 from typing import TYPE_CHECKING, Literal
 
 import discord
@@ -23,6 +25,55 @@ from src.views.discord.permissions import roles
 if TYPE_CHECKING:
     from src.integrations.foundry.models import Item
     from src.models.inventory_delivery import InventoryDelivery
+
+
+class DescriptionText(HTMLParser):
+    """Keep the text and paragraph breaks from Foundry item descriptions."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.parts: list[str] = []
+
+    def handle_data(self, data: str) -> None:
+        """Collect decoded text."""
+        self.parts.append(data)
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        """Separate blocks and list entries."""
+        if tag in {"p", "br", "li", "div", "tr", "hr", "h1", "h2", "h3", "h4"}:
+            self.parts.append("\n")
+        if tag == "li":
+            self.parts.append("• ")
+
+
+def item_details(item: Item) -> tuple[discord.Embed, str | None]:
+    """Show the stored price and preserve long descriptions as a text attachment."""
+    price = item.price or {}
+    value = price.get("value")
+    cost = "Unavailable"
+    if isinstance(value, dict) and value:
+        cost = " + ".join(f"{count} {unit}" for unit, count in value.items())
+        if price.get("per", 1) != 1:
+            cost += f" per {price['per']}"
+    metadata = [
+        f"Type: {item.type}",
+        f"Quantity: {item.quantity if item.quantity is not None else 'Unknown'}",
+        f"Level: {item.level if item.level is not None else 'Unknown'}",
+        f"Rarity: {item.rarity or 'Unknown'}",
+        f"Price: {cost}",
+    ]
+    parser = DescriptionText()
+    parser.feed(item.description or "")
+    parser.close()
+    description = "".join(parser.parts).strip() or "No description available."
+    text = discord.utils.escape_markdown(description)
+    extra = None
+    if len(text) > 4096:
+        extra = description
+        text = "See the attached description."
+    embed = discord.Embed(title=item.name[:256], description=text)
+    embed.add_field(name="Item details", value="\n".join(metadata)[:1024])
+    return embed, extra
 
 
 def delivery_line(delivery: InventoryDelivery) -> str:
@@ -103,6 +154,40 @@ class InventoryPages(discord.ui.View):
         )
 
 
+async def removal_choices(interaction: discord.Interaction, current: str) -> list[app_commands.Choice[str]]:
+    """Suggest items from the selected character's live Foundry inventory."""
+    if not settings.FOUNDRY_MIDDLEWARE_URL:
+        return []
+    player = getattr(interaction.namespace, "player", None)
+    owner_id = player.id if player else interaction.user.id
+    try:
+        inventory_delivery.require_campaign_guild(interaction.guild_id)
+        async with asyncio.timeout(2):
+            async with async_session_maker() as session:
+                character = await ledger.active_character(session, owner_id)
+            if not character.foundry_actor_id:
+                return []
+            async with FoundryClient(
+                settings.FOUNDRY_MIDDLEWARE_URL, settings.FOUNDRY_API_KEY.get_secret_value()
+            ) as client:
+                inventory = await client.inventory.list(character.foundry_actor_id)
+    except inventory_delivery.DeliveryError, ledger.LedgerError, FoundryClientError, TimeoutError:
+        return []
+
+    term = current.strip().casefold()
+    matches = sorted(
+        (item for item in inventory if term in item.name.casefold()),
+        key=lambda item: (not item.name.casefold().startswith(term), item.name.casefold(), item.id),
+    )[:25]
+    names = Counter(item.name for item in matches)
+    choices = []
+    for item in matches:
+        suffix = f" · Qty {item.quantity}" if item.quantity is not None else ""
+        if names[item.name] > 1:
+            suffix += f" · {item.id[-8:]}"
+        choices.append(app_commands.Choice(name=item.name[: 100 - len(suffix)] + suffix, value=item.id))
+    return choices
+
 class InventoryCog(commands.GroupCog, group_name="inventory", group_description="Track Foundry inventory deliveries"):
     """View Foundry inventory and submit tracked delivery requests."""
 
@@ -128,40 +213,6 @@ class InventoryCog(commands.GroupCog, group_name="inventory", group_description=
                     value=shop_catalog.item_choice_value(item),
                 )
             )
-        return choices
-
-    async def removal_choices(self, interaction: discord.Interaction, current: str) -> list[app_commands.Choice[str]]:
-        """Suggest items from the selected character's live Foundry inventory."""
-        if not settings.FOUNDRY_MIDDLEWARE_URL:
-            return []
-        player = interaction.namespace.player
-        owner_id = player.id if player else interaction.user.id
-        try:
-            inventory_delivery.require_campaign_guild(interaction.guild_id)
-            async with asyncio.timeout(2):
-                async with async_session_maker() as session:
-                    character = await ledger.active_character(session, owner_id)
-                if not character.foundry_actor_id:
-                    return []
-                async with FoundryClient(
-                    settings.FOUNDRY_MIDDLEWARE_URL, settings.FOUNDRY_API_KEY.get_secret_value()
-                ) as client:
-                    inventory = await client.inventory.list(character.foundry_actor_id)
-        except inventory_delivery.DeliveryError, ledger.LedgerError, FoundryClientError, TimeoutError:
-            return []
-
-        term = current.strip().casefold()
-        matches = sorted(
-            (item for item in inventory if term in item.name.casefold()),
-            key=lambda item: (not item.name.casefold().startswith(term), item.name.casefold(), item.id),
-        )[:25]
-        names = Counter(item.name for item in matches)
-        choices = []
-        for item in matches:
-            suffix = f" · Qty {item.quantity}" if item.quantity is not None else ""
-            if names[item.name] > 1:
-                suffix += f" · {item.id[-8:]}"
-            choices.append(app_commands.Choice(name=item.name[: 100 - len(suffix)] + suffix, value=item.id))
         return choices
 
     @app_commands.command(name="grant", description="Queue a Shop Catalog item for a character without a charge.")
@@ -240,6 +291,38 @@ class InventoryCog(commands.GroupCog, group_name="inventory", group_description=
             f"{delivery_line(delivery)}\nUse `/inventory deliveries` to check its progress.",
             allowed_mentions=discord.AllowedMentions.none(),
         )
+
+    @app_commands.command(name="check", description="Inspect an item in your active character's Foundry inventory.")
+    @app_commands.autocomplete(item=removal_choices)
+    async def check(self, interaction: discord.Interaction, item: str) -> None:
+        """Read the selected embedded item from the caller's active actor."""
+        await interaction.response.defer()
+        try:
+            inventory_delivery.require_campaign_guild(interaction.guild_id)
+            async with async_session_maker() as session:
+                character = await ledger.active_character(session, interaction.user.id)
+            if not character.foundry_actor_id or not settings.FOUNDRY_MIDDLEWARE_URL:
+                raise ledger.LedgerError("Your linked Foundry inventory is unavailable.")
+            if len(item) != 16 or not item.isascii() or not item.isalnum():
+                raise ledger.LedgerError("Choose an item from your inventory suggestions.")
+            async with FoundryClient(
+                settings.FOUNDRY_MIDDLEWARE_URL, settings.FOUNDRY_API_KEY.get_secret_value()
+            ) as client:
+                entry = await client.inventory.get(character.foundry_actor_id, item)
+        except (inventory_delivery.DeliveryError, ledger.LedgerError) as exc:
+            await interaction.followup.send(str(exc))
+            return
+        except FoundryClientError:
+            await interaction.followup.send("Could not read this item. Check /inventory view and try again.")
+            return
+        embed, extra = item_details(entry)
+        embed.set_footer(text=character.name[:100])
+        mentions = discord.AllowedMentions.none()
+        if extra:
+            attachment = discord.File(io.BytesIO(extra.encode()), filename="description.txt")
+            await interaction.followup.send(embed=embed, file=attachment, allowed_mentions=mentions)
+        else:
+            await interaction.followup.send(embed=embed, allowed_mentions=mentions)
 
     @app_commands.command(name="view", description="View a character's current Foundry inventory.")
     @app_commands.describe(player="Target player. Defaults to you; only GMs can view another player's inventory.")

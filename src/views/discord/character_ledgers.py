@@ -353,6 +353,8 @@ async def send_inventory_receipt(thread: discord.Thread, bot_id: int, delivery: 
     marker = f"Inventory receipt {delivery.id}"
     item = discord.utils.escape_markdown((delivery.item_name or delivery.item_ref)[:200])
     action = "Grant" if delivery.kind == "add_item" else "Remove"
+    if delivery.sale_credits is not None:
+        action = "Sale"
     label = {"queued": "Queued", "completed": "Applied", "failed": "Failed"}[status]
     description = f"**{label}** · {action} {delivery.quantity:,} x {item} · <@{delivery.requested_by}>"
     if delivery.note:

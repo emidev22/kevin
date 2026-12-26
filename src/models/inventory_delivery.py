@@ -32,6 +32,7 @@ class InventoryDelivery(BaseTable, table=True):
     quantity: int = Field(sa_type=BigInteger)
     note: str | None = Field(default=None, sa_type=Text)
     purchase_downtime: int = 0
+    sale_credits: int | None = None
     status: str = "requested"
     last_checked_at: datetime | None = Field(default=None, sa_type=DateTime(timezone=True))
     last_error: str | None = Field(default=None, sa_type=Text)
