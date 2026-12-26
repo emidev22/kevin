@@ -12,6 +12,7 @@ from src.application import character_statistics as stats
 from src.application.ledger import LedgerError
 from src.config import settings
 from src.database import async_session_maker
+from src.views.discord.pagination import Pager, paginate
 
 if TYPE_CHECKING:
     from src.integrations.foundry.export import CharacterExport
@@ -29,65 +30,23 @@ def skill_pages(snapshot: CharacterExport) -> list[str]:
             state = "" if modifier.enabled and not modifier.ignored else " (inactive)"
             source = f" · {discord.utils.escape_markdown(modifier.source)}" if modifier.source else ""
             lines.append(f"  {label} {modifier.value:+g} · {modifier.type}{source}{state}")
-    pages: list[str] = []
-    current = ""
-    for line in lines:
-        while len(line) > 1700:
-            if current:
-                pages.append(current)
-                current = ""
-            pages.append(line[:1700])
-            line = line[1700:]
-        candidate = f"{current}\n{line}" if current else line
-        if len(candidate) > 1700:
-            pages.append(current)
-            current = line
-        else:
-            current = candidate
-    if current:
-        pages.append(current)
+    pages = paginate(lines)
     return pages or ["No skills in the imported statistics."]
 
 
-class SkillPages(discord.ui.View):
+class SkillPages(Pager):
     """Let readers navigate a public character skills display."""
 
     def __init__(self, snapshot: CharacterExport) -> None:
-        super().__init__(timeout=180)
-        self.pages = skill_pages(snapshot)
+        super().__init__(skill_pages(snapshot))
         self.name = discord.utils.escape_markdown(snapshot.actor.name[:100])
         self.exported = snapshot.exportedAt.date().isoformat()
-        self.index = 0
-        self.update_buttons()
-
-    def update_buttons(self) -> None:
-        """Show which page transitions are available."""
-        self.previous.disabled = self.index == 0
-        self.next_page.disabled = self.index == len(self.pages) - 1
 
     def content(self) -> str:
         """Return the current page with character and export context."""
         return (
             f"**{self.name} · Skills** · Page {self.index + 1}/{len(self.pages)} · Exported {self.exported}\n"
             f"{self.pages[self.index]}"
-        )
-
-    @discord.ui.button(label="Previous", style=discord.ButtonStyle.secondary)
-    async def previous(self, interaction: discord.Interaction, button: discord.ui.Button[discord.ui.View]) -> None:
-        """Show the previous page."""
-        self.index -= 1
-        self.update_buttons()
-        await interaction.response.edit_message(
-            content=self.content(), view=self, allowed_mentions=discord.AllowedMentions.none()
-        )
-
-    @discord.ui.button(label="Next", style=discord.ButtonStyle.secondary)
-    async def next_page(self, interaction: discord.Interaction, button: discord.ui.Button[discord.ui.View]) -> None:
-        """Show the next page."""
-        self.index += 1
-        self.update_buttons()
-        await interaction.response.edit_message(
-            content=self.content(), view=self, allowed_mentions=discord.AllowedMentions.none()
         )
 
 

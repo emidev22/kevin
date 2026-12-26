@@ -20,6 +20,7 @@ from src.integrations.foundry import FoundryClient, FoundryClientError
 from src.utils import log
 from src.views.discord.character_ledgers import try_publish_inventory_receipt
 from src.views.discord.inventory_handoff import handoff_delivery
+from src.views.discord.pagination import Pager, paginate
 from src.views.discord.permissions import roles
 
 if TYPE_CHECKING:
@@ -96,35 +97,17 @@ def inventory_pages(items: list[Item]) -> list[str]:
             details.append(item.rarity)
         lines.append(f"• **{name}** · " + " · ".join(discord.utils.escape_markdown(part[:40]) for part in details))
 
-    pages: list[str] = []
-    current = ""
-    for line in lines:
-        candidate = f"{current}\n{line}" if current else line
-        if len(candidate) > 1700:
-            pages.append(current)
-            current = line
-        else:
-            current = candidate
-    if current:
-        pages.append(current)
+    pages = paginate(lines)
     return pages or ["No items in this Foundry inventory."]
 
 
-class InventoryPages(discord.ui.View):
+class InventoryPages(Pager):
     """Navigate a public snapshot of a character's Foundry inventory."""
 
     def __init__(self, character_name: str, items: list[Item]) -> None:
-        super().__init__(timeout=180)
+        super().__init__(inventory_pages(items))
         self.character_name = discord.utils.escape_markdown(character_name[:100])
         self.items = items
-        self.pages = inventory_pages(items)
-        self.index = 0
-        self.update_buttons()
-
-    def update_buttons(self) -> None:
-        """Enable only the page transitions available from the current page."""
-        self.previous.disabled = self.index == 0
-        self.next_page.disabled = self.index == len(self.pages) - 1
 
     def content(self) -> str:
         """Render the active page with character and inventory context."""
@@ -133,24 +116,6 @@ class InventoryPages(discord.ui.View):
         return (
             f"**{self.character_name} · Foundry inventory** · {total} · "
             f"Page {self.index + 1}/{len(self.pages)}\n{self.pages[self.index]}"
-        )
-
-    @discord.ui.button(label="Previous", style=discord.ButtonStyle.secondary)
-    async def previous(self, interaction: discord.Interaction, button: discord.ui.Button[discord.ui.View]) -> None:
-        """Show the previous inventory page."""
-        self.index -= 1
-        self.update_buttons()
-        await interaction.response.edit_message(
-            content=self.content(), view=self, allowed_mentions=discord.AllowedMentions.none()
-        )
-
-    @discord.ui.button(label="Next", style=discord.ButtonStyle.secondary)
-    async def next_page(self, interaction: discord.Interaction, button: discord.ui.Button[discord.ui.View]) -> None:
-        """Show the next inventory page."""
-        self.index += 1
-        self.update_buttons()
-        await interaction.response.edit_message(
-            content=self.content(), view=self, allowed_mentions=discord.AllowedMentions.none()
         )
 
 
