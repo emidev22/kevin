@@ -5,7 +5,8 @@ from uuid import uuid4
 
 import pytest
 
-from src.application import ledger
+from src.application import campaign_access, ledger
+from src.config import settings
 from src.models.transaction import LedgerTransaction, ResourceType, TransactionType
 from src.views.discord.character_ledgers import receipt
 
@@ -26,7 +27,7 @@ def test_receipt_formats_resource_loaded_as_a_string():
 
 @pytest.mark.asyncio
 async def test_transfer_records_both_sides_and_replay_is_a_noop(monkeypatch):
-    monkeypatch.setattr(ledger.settings, "DISCORD_GUILD_ID", 1)
+    monkeypatch.setattr(settings, "DISCORD_GUILD_ID", 1)
     owner = SimpleNamespace(id=uuid4(), name="Owner", upbs=9)
     recipient = SimpleNamespace(id=uuid4(), name="Recipient", upbs=2)
     lock = AsyncMock()
@@ -61,7 +62,7 @@ async def test_transfer_records_both_sides_and_replay_is_a_noop(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_invalid_transactions_do_not_write(monkeypatch):
-    monkeypatch.setattr(ledger.settings, "DISCORD_GUILD_ID", 1)
+    monkeypatch.setattr(settings, "DISCORD_GUILD_ID", 1)
     monkeypatch.setattr(ledger, "lock_member", AsyncMock())
     owner = SimpleNamespace(id=uuid4(), name="Owner", downtime=1)
     monkeypatch.setattr(ledger, "active_character", AsyncMock(return_value=owner))
@@ -85,3 +86,19 @@ async def test_invalid_transactions_do_not_write(monkeypatch):
     assert owner.downtime == 1
     session.add.assert_not_called()
     session.commit.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    ("guild_id", "actor", "target", "roles", "allowed"),
+    [
+        (1, 2, 2, set(), True),
+        (1, 2, 3, set(), False),
+        (1, 2, 3, {10}, True),
+        (9, 2, 3, {10}, False),
+        (None, 2, 2, {10}, False),
+    ],
+)
+def test_can_act_for(monkeypatch, guild_id, actor, target, roles, allowed):
+    monkeypatch.setattr(settings, "DISCORD_GUILD_ID", 1)
+    monkeypatch.setattr(settings, "DISCORD_GM_ROLE_IDS", [10])
+    assert campaign_access.can_act_for(guild_id, roles, actor, target) is allowed

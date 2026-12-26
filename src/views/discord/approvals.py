@@ -200,7 +200,7 @@ class RetrainingPaymentButton(
 
     async def callback(self, interaction: discord.Interaction) -> None:
         """Charge only the request owner and record the result in the ledger."""
-        if interaction.guild_id != settings.DISCORD_GUILD_ID or interaction.user.id != self.owner:
+        if not campaign_access.is_campaign_guild(interaction.guild_id) or interaction.user.id != self.owner:
             await interaction.response.send_message("Only the requesting player can spend this DT.")
             return
         await interaction.response.defer()

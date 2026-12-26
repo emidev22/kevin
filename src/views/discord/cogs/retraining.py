@@ -3,7 +3,6 @@
 import discord
 
 from src.application import ledger, retraining
-from src.config import settings
 from src.database import async_session_maker
 from src.models.retraining import RetrainingProject
 from src.views.discord.approvals import approval_view, notify_gms
@@ -11,9 +10,6 @@ from src.views.discord.approvals import approval_view, notify_gms
 
 async def request_retraining(interaction: discord.Interaction, change: str) -> None:
     """Record a request and publish its GM approval controls."""
-    if interaction.guild_id is None or interaction.guild_id != settings.DISCORD_GUILD_ID:
-        await interaction.response.send_message("Use this command in the campaign server.")
-        return
     await interaction.response.defer()
     try:
         async with async_session_maker() as session:

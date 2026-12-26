@@ -9,10 +9,11 @@ from discord import app_commands
 from discord.ext import commands
 
 from src.application import character_statistics as stats
+from src.application.campaign_access import is_campaign_guild
 from src.application.ledger import LedgerError
-from src.config import settings
 from src.database import async_session_maker
 from src.views.discord.pagination import Pager, paginate
+from src.views.discord.permissions import campaign_guild, permission
 
 if TYPE_CHECKING:
     from src.integrations.foundry.export import CharacterExport
@@ -57,11 +58,10 @@ class CharacterStatisticsCog(commands.Cog):
     roll = app_commands.Group(name="roll", description="Roll a d20 check")
 
     @character.command(name="skills", description="Show imported skills, proficiencies, and modifiers.")
+    @permission("player")
+    @campaign_guild()
     async def skills(self, interaction: discord.Interaction) -> None:
         """Display all imported skills and Lore for the active character."""
-        if interaction.guild_id is None or interaction.guild_id != settings.DISCORD_GUILD_ID:
-            await interaction.response.send_message("Use this command in the campaign server.")
-            return
         await interaction.response.defer()
         try:
             async with async_session_maker() as session:
@@ -73,11 +73,10 @@ class CharacterStatisticsCog(commands.Cog):
         await interaction.followup.send(view.content(), view=view, allowed_mentions=discord.AllowedMentions.none())
 
     @character.command(name="import", description="Import a Fluxgate statistics JSON export.")
+    @permission("player")
+    @campaign_guild()
     async def import_character(self, interaction: discord.Interaction, export: discord.Attachment) -> None:
         """Import stats for the invoking player's active character."""
-        if interaction.guild_id is None or interaction.guild_id != settings.DISCORD_GUILD_ID:
-            await interaction.response.send_message("Use this command in the campaign server.")
-            return
         if export.size > stats.MAX_EXPORT_BYTES:
             await interaction.response.send_message("The Foundry export must be 256 KiB or smaller.")
             return
@@ -99,7 +98,7 @@ class CharacterStatisticsCog(commands.Cog):
 
     async def check_choices(self, interaction: discord.Interaction, current: str) -> list[app_commands.Choice[str]]:
         """Suggest cached skills, Lore, saves, and Perception."""
-        if interaction.guild_id is None or interaction.guild_id != settings.DISCORD_GUILD_ID:
+        if not is_campaign_guild(interaction.guild_id):
             return []
         try:
             async with async_session_maker() as session:
@@ -114,15 +113,14 @@ class CharacterStatisticsCog(commands.Cog):
         ][:25]
 
     @roll.command(name="check", description="Roll a skill, Lore, save, or Perception check.")
+    @permission("player")
+    @campaign_guild()
     @app_commands.autocomplete(statistic=check_choices)
     @app_commands.describe(adjustment="Net situational bonus or penalty", dc="Optional difficulty class")
     async def check(
         self, interaction: discord.Interaction, statistic: str, adjustment: int = 0, dc: int | None = None
     ) -> None:
         """Use the imported modifier and an optional situational adjustment."""
-        if interaction.guild_id is None or interaction.guild_id != settings.DISCORD_GUILD_ID:
-            await interaction.response.send_message("Use this command in the campaign server.")
-            return
         await interaction.response.defer()
         try:
             async with async_session_maker() as session:
@@ -143,6 +141,8 @@ class CharacterStatisticsCog(commands.Cog):
         )
 
     @roll.command(name="d20", description="Roll a d20 with an optional modifier and DC.")
+    @permission("any")
+    @campaign_guild()
     async def d20(self, interaction: discord.Interaction, modifier: int = 0, dc: int | None = None) -> None:
         """Roll a standalone check without a character snapshot."""
         await interaction.response.send_message(roll_text(0, modifier, dc))

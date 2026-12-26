@@ -5,11 +5,13 @@ from discord import app_commands
 from discord.ext import commands
 
 from src.application import ledger, purchases, sales, shop_catalog
+from src.application.campaign_access import is_campaign_guild
 from src.config import settings
 from src.database import async_session_maker
 from src.integrations.foundry import FoundryClient
 from src.views.discord.cogs.inventory import removal_choices
 from src.views.discord.inventory_handoff import handoff_delivery
+from src.views.discord.permissions import campaign_guild, permission
 
 Amount = app_commands.Range[int, 1, ledger.MAX_BALANCE]
 Comment = app_commands.Range[str, 1, 500]
@@ -28,7 +30,11 @@ class BuyConfirmation(discord.ui.View):
 
     async def interaction_check(self, interaction: discord.Interaction) -> bool:
         """Restrict confirmation to the buyer in the campaign server."""
-        if interaction.user.id == self.discord_id and interaction.guild_id == self.guild_id:
+        if (
+            is_campaign_guild(interaction.guild_id)
+            and interaction.user.id == self.discord_id
+            and interaction.guild_id == self.guild_id
+        ):
             return True
         await interaction.response.send_message("Only the player who requested this quote can confirm it.")
         return False
@@ -88,7 +94,7 @@ class SellConfirmation(discord.ui.View):
     @discord.ui.button(label="Confirm sale", style=discord.ButtonStyle.primary)
     async def sell(self, interaction: discord.Interaction, button: discord.ui.Button[discord.ui.View]) -> None:
         """Queue removal and let delivery reconciliation handle payment."""
-        if interaction.user.id != self.seller or interaction.guild_id != settings.DISCORD_GUILD_ID:
+        if interaction.user.id != self.seller or not is_campaign_guild(interaction.guild_id):
             await interaction.response.send_message("Only the seller can confirm this quote.")
             return
         await interaction.response.defer()
@@ -119,7 +125,7 @@ class ShoppingCog(commands.Cog):
 
     async def item_choices(self, interaction: discord.Interaction, current: str) -> list[app_commands.Choice[str]]:
         """Suggest priced, eligible catalog items."""
-        if not interaction.guild_id or interaction.guild_id != settings.DISCORD_GUILD_ID:
+        if not is_campaign_guild(interaction.guild_id):
             return []
         try:
             async with async_session_maker() as session:
@@ -144,15 +150,14 @@ class ShoppingCog(commands.Cog):
         return choices
 
     @app_commands.command(name="sell", description="Sell items from your Foundry inventory at half catalog price.")
+    @permission("player")
+    @campaign_guild()
     @app_commands.autocomplete(item=removal_choices)
     @app_commands.describe(amount="Number of copies to sell", comment="Optional comment for the ledger and Foundry")
     async def sell(
         self, interaction: discord.Interaction, item: str, amount: Amount = 1, comment: Comment | None = None
     ) -> None:
         """Preview a sale using the active character's live inventory."""
-        if interaction.guild_id is None or interaction.guild_id != settings.DISCORD_GUILD_ID:
-            await interaction.response.send_message("Use this command in the campaign server.")
-            return
         await interaction.response.defer()
         try:
             async with sale_client() as client, async_session_maker() as session:
@@ -169,15 +174,14 @@ class ShoppingCog(commands.Cog):
         )
 
     @app_commands.command(name="buy", description="Preview and confirm an equipment purchase.")
+    @permission("player")
+    @campaign_guild()
     @app_commands.autocomplete(item=item_choices)
     @app_commands.describe(amount="Number of copies to buy", comment="Optional comment for the ledger and Foundry")
     async def buy(
         self, interaction: discord.Interaction, item: str, amount: Amount = 1, comment: Comment | None = None
     ) -> None:
         """Quote a catalog item without charging the player."""
-        if interaction.guild_id is None or interaction.guild_id != settings.DISCORD_GUILD_ID:
-            await interaction.response.send_message("Use this command in the campaign server.")
-            return
         await interaction.response.defer()
         try:
             async with async_session_maker() as session:

@@ -25,7 +25,11 @@ Kevin provides onboarding, cohort and character lookup, cycle announcements, par
 
 Kevin uses Python 3.14, discord.py, async SQLModel, PostgreSQL, Alembic, uv, and Ruff. Discord cogs in `src/views/discord` call application workflows in `src/application`. Campaign models live in `src/models`, with persistence-oriented helpers in `src/services`.
 
-Shared GM authorization and per-member transaction locks live in `src/application/campaign_access.py`; Discord role extraction lives in `src/views/discord/permissions.py`. Registration, ledger, inventory, and cycle database queries belong to their application modules. Command responses are public by default; the cycle interest button's confirmation is ephemeral by owner decision.
+Slash commands use `@permission(...)` above `@campaign_guild()`. Discord checks the configured server first. Use `any` for server members, `player` for registered players, `gm` for configured GM roles, and `admin` for Discord administrators. GM and administrator permissions are independent.
+
+The shared `can_act_for()` check allows self-service and GM targeting for protected actions. The Discord helper `require_player_access()` uses the caller's current roles. Inventory grants and removals allow any campaign member to target another player. Buttons and autocomplete check access in their own callbacks.
+
+Shared authorization and per-member transaction locks live in `src/application/campaign_access.py`. Discord checks live in `src/views/discord/permissions.py`. Registration, ledger, inventory, and cycle database queries belong to their application modules. Command responses are public by default; the cycle interest button's confirmation is ephemeral by owner decision.
 
 Kevin owns campaign membership, organization, resources, and history. Foundry owns character sheets and inventory. Cyclotron owns availability, and Infosphere owns campaign documentation. The embedded Compendium uses Wayfinder snapshots and a dedicated PostgreSQL schema.
 
@@ -191,7 +195,7 @@ are picked up by the Global Update Clock.
 | --- | --- |
 | Register a character and open the ledger link | One forum post appears, the owner is added, and all three balances are zero. |
 | Run `/credits gain amount:25 comment:Ledger check`, then `/credits spend amount:5` | The same thread gets a +25 and a −5 receipt. The opening credit balance becomes 20. |
-| Run `/credits sync` twice | The balance remains 20 and neither receipt is duplicated. |
+| Run `/sync` twice | The balance remains 20 and neither receipt is duplicated. |
 | Transfer credits between active characters | The sender and recipient each get a receipt in their own character's thread, and both balances update. |
 | Re-enable posting after a Discord permission failure in the development forum | The saved transaction is published on a subsequent update cycle. The balance changes only once. |
 
@@ -201,9 +205,11 @@ Use `/credits`, `/dt`, and `/upb` with `balance`, `history`, `gain`, or
 `spend`. Credits and UPBs also offer `transfer`. GMs can set the optional
 `player` target. Gain, spend, and transfer commands accept an optional public comment.
 
-Each resource group's `sync` command retries the active character's pending
+If a sale or refund would exceed the balance limit, Kevin records the pending amount in the ledger and shows it under `balance`. Spend enough of that resource to make room for the payment. Kevin applies it automatically on a background update.
+
+The shared `/sync` command retries the active character's pending
 forum receipts across all three resources and refreshes the shared opening balance summary. For a
-transfer, retry each participant's ledger if both publications failed.
+transfer, retry each participant's ledger if both publications failed. GMs can use `/sync player:<member>` for another player.
 Resource accounting works with Foundry offline.
 
 Use `/dt earn-income` with an imported trained Crafting, Performance or Lore skill and the number of days you want to work. Kevin rolls once for the requested work period and records the DT spent and credits earned in the ledger. A critical failure ends the work after the first day with no pay.

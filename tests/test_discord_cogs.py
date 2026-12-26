@@ -6,10 +6,11 @@ from discord import app_commands
 from discord.ext import commands
 
 import src.application.onboarding as onboarding
-import src.views.discord.cogs.cohorts as cohorts_module
 import src.views.discord.cogs.registration as registration_module
 import src.views.discord.cogs.status as status_module
 from src.main import DISCORD_EXTENSIONS
+from src.views.discord import permissions
+from src.views.discord.cogs.cohorts import CohortCog
 from src.views.discord.cogs.registration import RegistrationCog
 from src.views.discord.cogs.status import StatusCog
 
@@ -18,31 +19,42 @@ from src.views.discord.cogs.status import StatusCog
 async def test_cohort_gm_access_uses_current_roles_and_campaign_guild(monkeypatch) -> None:
     monkeypatch.setattr(onboarding.settings, "DISCORD_GUILD_ID", 100)
     monkeypatch.setattr(onboarding.settings, "DISCORD_GM_ROLE_IDS", [200])
-    role_ids = {200}
-    monkeypatch.setattr(cohorts_module, "roles", lambda member: role_ids)
-    interaction = MagicMock()
-    interaction.guild_id = 100
-    interaction.response.send_message = AsyncMock()
-    cog = cohorts_module.CohortCog()
+    member = MagicMock(spec=discord.Member)
+    member.roles = [MagicMock(id=200)]
+    interaction = MagicMock(guild_id=100, user=member)
 
-    assert await cog.require_gm(interaction)
-    role_ids.clear()
-    assert not await cog.require_gm(interaction)
-    role_ids.add(200)
+    assign = CohortCog().cohort.get_command("assign")
+    for check in assign.checks:
+        assert await check(interaction)
+    member.roles = []
+    with pytest.raises(permissions.AccessDenied, match="GM access"):
+        for check in assign.checks:
+            await check(interaction)
+    member.roles = [MagicMock(id=200)]
     interaction.guild_id = 101
-    assert not await cog.require_gm(interaction)
-    assert interaction.response.send_message.await_count == 2
+    with pytest.raises(permissions.AccessDenied, match="campaign server"):
+        for check in assign.checks:
+            await check(interaction)
 
 
 @pytest.mark.asyncio
-async def test_command_extensions_register_cogs_and_groups() -> None:
+async def test_command_extensions_register_cogs_and_groups(monkeypatch) -> None:
     bot = commands.Bot(command_prefix="!", intents=discord.Intents.none())
     try:
         for extension in DISCORD_EXTENSIONS:
             await bot.load_extension(extension)
 
+        monkeypatch.setattr(onboarding.settings, "DISCORD_GUILD_ID", None)
+        dm = MagicMock(guild_id=None)
+        for command in bot.tree.walk_commands():
+            if isinstance(command, app_commands.Command):
+                assert len(command.checks) == 2, command.qualified_name
+                with pytest.raises(permissions.AccessDenied, match="campaign server"):
+                    await command.checks[0](dm)
+
         command_names = {command.name for command in bot.tree.get_commands()}
-        assert "sell" in command_names
+        assert {"sell", "sync"} <= command_names
+        assert not bot.tree.get_command("sync").parameters[0].required
         mission_group = bot.tree.get_command("mission")
         assert {command.name for command in mission_group.commands} == {"publish", "refresh", "cancel"}
         assert {parameter.name for parameter in bot.tree.get_command("buy").parameters} == {
@@ -81,7 +93,7 @@ async def test_command_extensions_register_cogs_and_groups() -> None:
         for name in ("credits", "dt", "upb"):
             group = bot.tree.get_command(name)
             assert isinstance(group, app_commands.Group)
-            expected = {"balance", "history", "spend", "gain", "sync"}
+            expected = {"balance", "history", "spend", "gain"}
             assert {command.name for command in group.commands} == (
                 expected | ({"earn-income", "retrain"} if name == "dt" else {"transfer"})
             )
@@ -146,3 +158,38 @@ async def test_status_command_delegates_to_character_info(monkeypatch) -> None:
     await StatusCog.status.callback(StatusCog(), interaction)
 
     show_character_info.assert_awaited_once_with(interaction)
+
+
+@pytest.mark.asyncio
+async def test_admin_and_gm_permissions_are_independent(monkeypatch):
+    monkeypatch.setattr(onboarding.settings, "DISCORD_GUILD_ID", 100)
+    monkeypatch.setattr(onboarding.settings, "DISCORD_GM_ROLE_IDS", [200])
+    member = MagicMock(spec=discord.Member, roles=[])
+    member.guild_permissions.administrator = True
+    interaction = MagicMock(guild_id=100, user=member)
+    group = CohortCog().cohort
+    admin = group.get_command("create").checks[1]
+    gm = group.get_command("assign").checks[1]
+    assert await admin(interaction)
+    with pytest.raises(permissions.AccessDenied):
+        await gm(interaction)
+    member.guild_permissions.administrator = False
+    member.roles = [MagicMock(id=200)]
+    assert await gm(interaction)
+    with pytest.raises(permissions.AccessDenied):
+        await admin(interaction)
+
+
+@pytest.mark.asyncio
+async def test_player_permission_requires_registration(monkeypatch):
+    context = MagicMock()
+    context.__aenter__ = AsyncMock()
+    context.__aexit__ = AsyncMock()
+    monkeypatch.setattr(permissions, "async_session_maker", lambda: context)
+    lookup = AsyncMock(side_effect=[None, MagicMock()])
+    monkeypatch.setattr(permissions.PlayerService, "get_by_discord_id", lookup)
+    interaction = MagicMock(guild_id=100)
+    check = RegistrationCog.character.checks[1]
+    with pytest.raises(permissions.AccessDenied, match="Register"):
+        await check(interaction)
+    assert await check(interaction)

@@ -12,7 +12,8 @@ from discord.ext import commands
 from sqlalchemy import func
 from sqlmodel import col, select
 
-from src.application import campaign_access, cycles
+from src.application import cycles
+from src.application.campaign_access import is_campaign_guild
 from src.application.missions import MissionError
 from src.config import settings
 from src.database import async_session_maker
@@ -20,7 +21,7 @@ from src.models.cycle import Cycle, CycleInterest, CycleStatus
 from src.models.mission import Mission
 from src.utils import log
 from src.views.discord.cogs import missions
-from src.views.discord.permissions import roles
+from src.views.discord.permissions import campaign_guild, permission
 
 _announcement_lock = asyncio.Lock()
 
@@ -113,7 +114,7 @@ class InterestView(discord.ui.View):
     async def interest(self, interaction: discord.Interaction, button: discord.ui.Button[discord.ui.View]) -> None:
         """Toggle the registered player's interest in this cycle."""
         del button
-        if interaction.guild_id != settings.DISCORD_GUILD_ID or interaction.message is None:
+        if not is_campaign_guild(interaction.guild_id) or interaction.message is None:
             await interaction.response.send_message(
                 "Use the cycle announcement in the campaign server.", ephemeral=True
             )
@@ -160,7 +161,7 @@ class CyclesCog(commands.GroupCog, group_name="cycle", group_description="Manage
                 channel = await self.bot.fetch_channel(channel_id)
             except discord.HTTPException:
                 channel = None
-        if not isinstance(channel, discord.TextChannel) or channel.guild.id != settings.DISCORD_GUILD_ID:
+        if not isinstance(channel, discord.TextChannel) or not is_campaign_guild(channel.guild.id):
             return "Announcement pending: configure a campaign cycle announcement channel."
         role_id = settings.DISCORD_CYCLE_NOTIFY_ROLE_ID
         role = channel.guild.get_role(role_id) if role_id else None
@@ -192,6 +193,8 @@ class CyclesCog(commands.GroupCog, group_name="cycle", group_description="Manage
         return f"Announcement: {message.jump_url}"
 
     @app_commands.command(name="open", description="Open a campaign cycle (GM only).")
+    @permission("gm")
+    @campaign_guild()
     @app_commands.describe(start="Start date: dd-mm or dd-mm-yyyy", end="End date: dd-mm or dd-mm-yyyy")
     async def open(
         self,
@@ -203,9 +206,6 @@ class CyclesCog(commands.GroupCog, group_name="cycle", group_description="Manage
         rules: app_commands.Range[str, 1, 800] | None = None,
     ) -> None:
         """Open a cycle using inclusive dates."""
-        if not campaign_access.can_review(interaction.guild_id, roles(interaction.user)):
-            await interaction.response.send_message("GM access required.")
-            return
         try:
             start_date = cycles.parse_date(start, timezone=settings.CYCLE_TIMEZONE)
             end_date = cycles.parse_date(end, timezone=settings.CYCLE_TIMEZONE)
@@ -228,11 +228,10 @@ class CyclesCog(commands.GroupCog, group_name="cycle", group_description="Manage
         await interaction.followup.send(f"Cycle {cycle.number} opened. {result}")
 
     @app_commands.command(name="status", description="Show the current campaign cycle and interest count.")
+    @permission("any")
+    @campaign_guild()
     async def status(self, interaction: discord.Interaction) -> None:
         """Show current cycle information."""
-        if interaction.guild_id != settings.DISCORD_GUILD_ID:
-            await interaction.response.send_message("Use this command in the campaign server.")
-            return
         async with async_session_maker() as session:
             cycle = await cycles.current(session)
             count = (
@@ -253,11 +252,10 @@ class CyclesCog(commands.GroupCog, group_name="cycle", group_description="Manage
         await interaction.response.send_message(result)
 
     @app_commands.command(name="publish", description="Retry a missing cycle announcement (GM only).")
+    @permission("gm")
+    @campaign_guild()
     async def publish_command(self, interaction: discord.Interaction) -> None:
         """Retry publication when opening could not post an announcement."""
-        if not campaign_access.can_review(interaction.guild_id, roles(interaction.user)):
-            await interaction.response.send_message("GM access required.")
-            return
         await interaction.response.defer()
         async with async_session_maker() as session:
             cycle = await cycles.current(session)
@@ -269,11 +267,10 @@ class CyclesCog(commands.GroupCog, group_name="cycle", group_description="Manage
             await interaction.followup.send(await self.publish(cycle))
 
     @app_commands.command(name="close", description="Close the current cycle (GM only).")
+    @permission("gm")
+    @campaign_guild()
     async def close(self, interaction: discord.Interaction) -> None:
         """Close the current cycle while preserving its history."""
-        if not campaign_access.can_review(interaction.guild_id, roles(interaction.user)):
-            await interaction.response.send_message("GM access required.")
-            return
         await interaction.response.defer()
         async with async_session_maker() as session:
             try:
@@ -294,12 +291,11 @@ class CyclesCog(commands.GroupCog, group_name="cycle", group_description="Manage
         await interaction.followup.send(result)
 
     @app_commands.command(name="extend", description="Extend the current cycle deadline (GM only).")
+    @permission("gm")
+    @campaign_guild()
     @app_commands.describe(end="New end date: dd-mm or dd-mm-yyyy")
     async def extend(self, interaction: discord.Interaction, end: str) -> None:
         """Extend a cycle's deadline and update its announcement."""
-        if not campaign_access.can_review(interaction.guild_id, roles(interaction.user)):
-            await interaction.response.send_message("GM access required.")
-            return
         try:
             end_date = cycles.parse_date(end, timezone=settings.CYCLE_TIMEZONE)
         except ValueError as exc:

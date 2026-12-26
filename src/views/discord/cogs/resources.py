@@ -7,14 +7,14 @@ from typing import TYPE_CHECKING
 import discord
 from discord import app_commands
 
-from src.application import character_statistics, earn_income, ledger
-from src.config import settings
+from src.application import character_statistics, earn_income, ledger, payments
+from src.application.campaign_access import is_campaign_guild
 from src.database import async_session_maker
 from src.models.transaction import ResourceType, TransactionType
 from src.utils import log
 from src.views.discord.character_ledgers import publish_character_ledger, receipt
 from src.views.discord.cogs.retraining import request_retraining
-from src.views.discord.permissions import roles
+from src.views.discord.permissions import campaign_guild, permission, require_player_access, roles
 
 if TYPE_CHECKING:
     from discord.ext import commands
@@ -23,20 +23,37 @@ Amount = app_commands.Range[int, 1, ledger.MAX_BALANCE]
 Comment = app_commands.Range[str, 1, 500]
 
 
+async def publish_ledger(interaction: discord.Interaction, member: discord.Member) -> str:
+    """Return the ledger link or a message describing the publication status."""
+    bot = interaction.client.user
+    if bot is None:
+        return "Forum publication is pending."
+    try:
+        thread = await publish_character_ledger(member, bot.id)
+    except (discord.HTTPException, ledger.LedgerError, ValueError) as exc:
+        log.warning("Ledger publication failed for Discord member {} ({})", member.id, type(exc).__name__)
+        return "Forum publication is pending. The Global Update Clock will retry it, or you can use /sync."
+    return thread.jump_url if thread else "Ledger forum publication is unavailable."
+
+@app_commands.command(description="Retry publishing outstanding public ledger receipts.")
+@permission("any")
+@campaign_guild()
+async def sync(interaction: discord.Interaction, player: discord.Member | None = None) -> None:
+    """Refresh the entire character ledger across all resources."""
+    owner = player or interaction.user
+    try:
+        require_player_access(interaction, owner.id)
+        if not isinstance(owner, discord.Member):
+            raise ledger.LedgerError("Use this command in the campaign server.")
+    except ledger.LedgerError as exc:
+        await interaction.response.send_message(str(exc))
+        return
+    await interaction.response.defer()
+    await interaction.followup.send(await publish_ledger(interaction, owner))
+
 def resource_group(name: str, resource: ResourceType) -> app_commands.Group:
     """Build a consistent interface for one campaign resource."""
     group = app_commands.Group(name=name, description=f"Manage {resource.value}.")
-
-    async def publish(interaction: discord.Interaction, member: discord.Member) -> str:
-        bot = interaction.client.user
-        if bot is None:
-            return "Forum publication is pending."
-        try:
-            thread = await publish_character_ledger(member, bot.id)
-        except (discord.HTTPException, ledger.LedgerError, ValueError) as exc:
-            log.warning("Ledger publication failed for Discord member {} ({})", member.id, type(exc).__name__)
-            return "Forum publication is pending. The Global Update Clock will retry it, or you can use /sync."
-        return thread.jump_url if thread else "Ledger forum publication is unavailable."
 
     async def change(
         interaction: discord.Interaction,
@@ -69,19 +86,26 @@ def resource_group(name: str, resource: ResourceType) -> app_commands.Group:
 
         interaction.client.dispatch("campaign_work_added")
         results = [
-            await publish(interaction, member) for member in (owner, recipient) if isinstance(member, discord.Member)
+            await publish_ledger(interaction, member)
+            for member in (owner, recipient)
+            if isinstance(member, discord.Member)
         ]
         status = "Transaction recorded." if recorded else "This transaction was already recorded."
         await interaction.followup.send("\n".join([status, *results]))
 
     @group.command(name="balance", description="Show the balance and ledger link.")
+    @permission("any")
+    @campaign_guild()
     async def show_balance(interaction: discord.Interaction, player: discord.Member | None = None) -> None:
         owner = player or interaction.user
         try:
-            ledger.authorize(interaction.guild_id, roles(interaction.user), interaction.user.id, owner.id)
+            require_player_access(interaction, owner.id)
             async with async_session_maker() as session:
                 character = await ledger.active_character(session, owner.id)
+                pending = await payments.pending_amount(session, character.id, resource)
             message = f"**{ledger.balance(character, resource):,} {resource.value}**"
+            if pending:
+                message += f"\nPending: **{pending:,} {resource.value}**. Spend to make room for payment."
             if character.ledger_thread_id:
                 message += f"\nhttps://discord.com/channels/{interaction.guild_id}/{character.ledger_thread_id}"
         except ledger.LedgerError as exc:
@@ -89,10 +113,12 @@ def resource_group(name: str, resource: ResourceType) -> app_commands.Group:
         await interaction.response.send_message(message)
 
     @group.command(name="history", description="Show the most recent operations for this resource.")
+    @permission("any")
+    @campaign_guild()
     async def history(interaction: discord.Interaction, player: discord.Member | None = None) -> None:
         owner = player or interaction.user
         try:
-            ledger.authorize(interaction.guild_id, roles(interaction.user), interaction.user.id, owner.id)
+            require_player_access(interaction, owner.id)
             async with async_session_maker() as session:
                 character = await ledger.active_character(session, owner.id)
                 entries = await ledger.recent_transactions(session, character.id, resource)
@@ -108,6 +134,8 @@ def resource_group(name: str, resource: ResourceType) -> app_commands.Group:
         await interaction.response.send_message(embed=embed, allowed_mentions=discord.AllowedMentions.none())
 
     @group.command(description="Record resource spending. Comments are public.")
+    @permission("any")
+    @campaign_guild()
     async def spend(
         interaction: discord.Interaction,
         amount: Amount,
@@ -117,6 +145,8 @@ def resource_group(name: str, resource: ResourceType) -> app_commands.Group:
         await change(interaction, TransactionType.SPEND, amount, comment, player)
 
     @group.command(description="Record a resource gain. Comments are public.")
+    @permission("any")
+    @campaign_guild()
     async def gain(
         interaction: discord.Interaction,
         amount: Amount,
@@ -128,11 +158,13 @@ def resource_group(name: str, resource: ResourceType) -> app_commands.Group:
     if resource is ResourceType.DOWNTIME:
 
         @group.command(name="retrain", description="Request retraining for GM approval.")
+        @permission("player")
+        @campaign_guild()
         async def retrain(interaction: discord.Interaction, change: app_commands.Range[str, 1, 300]) -> None:
             await request_retraining(interaction, change)
 
         async def income_skills(interaction: discord.Interaction, current: str) -> list[app_commands.Choice[str]]:
-            if not interaction.guild_id or interaction.guild_id != settings.DISCORD_GUILD_ID:
+            if not is_campaign_guild(interaction.guild_id):
                 return []
             try:
                 async with async_session_maker() as session:
@@ -147,6 +179,8 @@ def resource_group(name: str, resource: ResourceType) -> app_commands.Group:
             ][:25]
 
         @group.command(name="earn-income", description="Spend downtime to earn credits with a trained skill.")
+        @permission("player")
+        @campaign_guild()
         @app_commands.autocomplete(skill=income_skills)
         @app_commands.describe(days="Number of downtime days to work", skill="Crafting, Performance, or Lore")
         async def earn(interaction: discord.Interaction, skill: str, days: Amount = 1) -> None:
@@ -176,12 +210,14 @@ def resource_group(name: str, resource: ResourceType) -> app_commands.Group:
                 f"({result.daily_pay:,} per day)."
             )
             if isinstance(interaction.user, discord.Member):
-                message += "\n" + await publish(interaction, interaction.user)
+                message += "\n" + await publish_ledger(interaction, interaction.user)
             await interaction.followup.send(message)
 
     else:
 
         @group.command(description="Transfer resources to another player. Comments are public.")
+        @permission("any")
+        @campaign_guild()
         async def transfer(
             interaction: discord.Interaction,
             amount: Amount,
@@ -191,24 +227,12 @@ def resource_group(name: str, resource: ResourceType) -> app_commands.Group:
         ) -> None:
             await change(interaction, TransactionType.TRANSFER, amount, comment, player, recipient)
 
-    @group.command(description="Retry publishing outstanding public ledger receipts.")
-    async def sync(interaction: discord.Interaction, player: discord.Member | None = None) -> None:
-        owner = player or interaction.user
-        try:
-            ledger.authorize(interaction.guild_id, roles(interaction.user), interaction.user.id, owner.id)
-            if not isinstance(owner, discord.Member):
-                raise ledger.LedgerError("Use this command in the campaign server.")
-        except ledger.LedgerError as exc:
-            await interaction.response.send_message(str(exc))
-            return
-        await interaction.response.defer()
-        await interaction.followup.send(await publish(interaction, owner))
-
     return group
 
 
 async def setup(bot: commands.Bot) -> None:
-    """Install the resource groups."""
+    """Install the resource groups and shared ledger sync command."""
+    bot.tree.add_command(sync)
     for name, resource in (
         ("credits", ResourceType.CREDITS),
         ("dt", ResourceType.DOWNTIME),
@@ -219,5 +243,5 @@ async def setup(bot: commands.Bot) -> None:
 
 async def teardown(bot: commands.Bot) -> None:
     """Remove all resource groups when the extension unloads."""
-    for name in ("credits", "dt", "upb"):
+    for name in ("credits", "dt", "upb", "sync"):
         bot.tree.remove_command(name)

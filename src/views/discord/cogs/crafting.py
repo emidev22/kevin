@@ -9,9 +9,10 @@ from discord import app_commands
 from discord.ext import commands
 
 from src.application import character_statistics, crafting, ledger, shop_catalog
-from src.config import settings
+from src.application.campaign_access import is_campaign_guild
 from src.database import async_session_maker
 from src.views.discord.inventory_handoff import handoff_delivery
+from src.views.discord.permissions import campaign_guild, permission
 
 if TYPE_CHECKING:
     from src.models.crafting import CraftingProject
@@ -55,7 +56,9 @@ def quote_text(offered: crafting.CraftQuote) -> str:
 class CraftConfirmation(discord.ui.View):
     """Bind the confirmation to its player and the command that produced it."""
 
-    def __init__(self, *, discord_id: int, guild_id: int, interaction_id: int, offered: crafting.CraftQuote) -> None:
+    def __init__(
+        self, *, discord_id: int, guild_id: int | None, interaction_id: int, offered: crafting.CraftQuote
+    ) -> None:
         super().__init__(timeout=180)
         self.discord_id = discord_id
         self.guild_id = guild_id
@@ -64,7 +67,11 @@ class CraftConfirmation(discord.ui.View):
 
     async def interaction_check(self, interaction: discord.Interaction) -> bool:
         """Only the requesting player can spend their resources."""
-        if interaction.user.id == self.discord_id and interaction.guild_id == self.guild_id:
+        if (
+            is_campaign_guild(interaction.guild_id)
+            and interaction.user.id == self.discord_id
+            and interaction.guild_id == self.guild_id
+        ):
             return True
         await interaction.response.send_message("Only the player who requested this quote can confirm it.")
         return False
@@ -105,7 +112,7 @@ class CraftingCog(commands.Cog):
 
     async def item_choices(self, interaction: discord.Interaction, current: str) -> list[app_commands.Choice[str]]:
         """Suggest catalog items with an eligible price format."""
-        if not interaction.guild_id or interaction.guild_id != settings.DISCORD_GUILD_ID:
+        if not is_campaign_guild(interaction.guild_id):
             return []
         async with async_session_maker() as session:
             items = await shop_catalog.search_items(session, current.strip(), limit=25)
@@ -124,6 +131,8 @@ class CraftingCog(commands.Cog):
         return choices
 
     @app_commands.command(name="craft", description="Preview and confirm crafting a catalog item.")
+    @permission("player")
+    @campaign_guild()
     @app_commands.autocomplete(item=item_choices)
     @app_commands.describe(
         work_dt="Extra downtime to reduce the material cost",
@@ -137,9 +146,6 @@ class CraftingCog(commands.Cog):
         formula: bool = False,
     ) -> None:
         """Show the quote without spending resources or rolling."""
-        if interaction.guild_id is None or interaction.guild_id != settings.DISCORD_GUILD_ID:
-            await interaction.response.send_message("Use this command in the campaign server.")
-            return
         await interaction.response.defer()
         try:
             async with async_session_maker() as session:

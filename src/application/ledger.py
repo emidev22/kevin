@@ -6,8 +6,7 @@ from typing import TYPE_CHECKING
 
 from sqlmodel import col, select
 
-from src.application.campaign_access import can_review, lock_member
-from src.config import settings
+from src.application.campaign_access import can_act_for, is_campaign_guild, lock_member
 from src.models.transaction import LedgerTransaction, ResourceType, TransactionType
 from src.services.player_service import PlayerService
 
@@ -27,9 +26,9 @@ class LedgerError(ValueError):
 
 def authorize(guild_id: int | None, role_ids: set[int], author_id: int, owner_id: int) -> None:
     """Allow self-service and authorized GM targeting in the campaign guild."""
-    if guild_id is None or guild_id != settings.DISCORD_GUILD_ID:
+    if not is_campaign_guild(guild_id):
         raise LedgerError("Use this command in the campaign server.")
-    if author_id != owner_id and not can_review(guild_id, role_ids):
+    if not can_act_for(guild_id, role_ids, author_id, owner_id):
         raise LedgerError("Only GMs can target another player.")
 
 

@@ -14,6 +14,7 @@ from discord.ext import commands
 from pydantic import ValidationError
 
 from src.application import inventory_delivery, ledger, shop_catalog
+from src.application.campaign_access import is_campaign_guild
 from src.config import settings
 from src.database import async_session_maker
 from src.integrations.foundry import FoundryClient, FoundryClientError
@@ -21,7 +22,7 @@ from src.utils import log
 from src.views.discord.character_ledgers import try_publish_inventory_receipt
 from src.views.discord.inventory_handoff import handoff_delivery
 from src.views.discord.pagination import Pager, paginate
-from src.views.discord.permissions import roles
+from src.views.discord.permissions import campaign_guild, permission, require_player_access
 
 if TYPE_CHECKING:
     from src.integrations.foundry.models import Item
@@ -153,6 +154,7 @@ async def removal_choices(interaction: discord.Interaction, current: str) -> lis
         choices.append(app_commands.Choice(name=item.name[: 100 - len(suffix)] + suffix, value=item.id))
     return choices
 
+
 class InventoryCog(commands.GroupCog, group_name="inventory", group_description="Track Foundry inventory deliveries"):
     """View Foundry inventory and submit tracked delivery requests."""
 
@@ -161,7 +163,7 @@ class InventoryCog(commands.GroupCog, group_name="inventory", group_description=
 
     async def catalog_choices(self, interaction: discord.Interaction, current: str) -> list[app_commands.Choice[str]]:
         """Suggest exact catalog entries using equipment names."""
-        if not interaction.guild_id or interaction.guild_id != settings.DISCORD_GUILD_ID:
+        if not is_campaign_guild(interaction.guild_id):
             return []
         async with async_session_maker() as session:
             items = await shop_catalog.search_items(session, current.strip(), limit=25)
@@ -181,6 +183,8 @@ class InventoryCog(commands.GroupCog, group_name="inventory", group_description=
         return choices
 
     @app_commands.command(name="grant", description="Queue a Shop Catalog item for a character without a charge.")
+    @permission("any")
+    @campaign_guild()
     @app_commands.rename(item_uuid="item", note="comment")
     @app_commands.describe(
         item_uuid="Search the Shop Catalog by item name",
@@ -200,6 +204,8 @@ class InventoryCog(commands.GroupCog, group_name="inventory", group_description=
         await self.submit(interaction, player, "add_item", item_uuid, quantity, note)
 
     @app_commands.command(name="remove", description="Queue removal of an item from a character's Foundry inventory.")
+    @permission("any")
+    @campaign_guild()
     @app_commands.rename(item_id="item", note="comment")
     @app_commands.describe(
         item_id="Search the character's Foundry inventory by name",
@@ -258,12 +264,13 @@ class InventoryCog(commands.GroupCog, group_name="inventory", group_description=
         )
 
     @app_commands.command(name="check", description="Inspect an item in your active character's Foundry inventory.")
+    @permission("player")
+    @campaign_guild()
     @app_commands.autocomplete(item=removal_choices)
     async def check(self, interaction: discord.Interaction, item: str) -> None:
         """Read the selected embedded item from the caller's active actor."""
         await interaction.response.defer()
         try:
-            inventory_delivery.require_campaign_guild(interaction.guild_id)
             async with async_session_maker() as session:
                 character = await ledger.active_character(session, interaction.user.id)
             if not character.foundry_actor_id or not settings.FOUNDRY_MIDDLEWARE_URL:
@@ -290,12 +297,14 @@ class InventoryCog(commands.GroupCog, group_name="inventory", group_description=
             await interaction.followup.send(embed=embed, allowed_mentions=mentions)
 
     @app_commands.command(name="view", description="View a character's current Foundry inventory.")
+    @permission("any")
+    @campaign_guild()
     @app_commands.describe(player="Target player. Defaults to you; only GMs can view another player's inventory.")
     async def view(self, interaction: discord.Interaction, player: discord.Member | None = None) -> None:
         """Display the selected active character's live Foundry inventory."""
         owner_id = player.id if player else interaction.user.id
         try:
-            ledger.authorize(interaction.guild_id, roles(interaction.user), interaction.user.id, owner_id)
+            require_player_access(interaction, owner_id)
         except ledger.LedgerError as exc:
             await interaction.response.send_message(str(exc))
             return
@@ -327,18 +336,18 @@ class InventoryCog(commands.GroupCog, group_name="inventory", group_description=
 
         view = InventoryPages(character.name, items)
         if len(view.pages) > 1:
-            await interaction.followup.send(
-                view.content(), view=view, allowed_mentions=discord.AllowedMentions.none()
-            )
+            await interaction.followup.send(view.content(), view=view, allowed_mentions=discord.AllowedMentions.none())
         else:
             await interaction.followup.send(view.content(), allowed_mentions=discord.AllowedMentions.none())
 
     @app_commands.command(name="deliveries", description="Show recent deliveries for an active character.")
+    @permission("any")
+    @campaign_guild()
     async def deliveries(self, interaction: discord.Interaction, player: discord.Member | None = None) -> None:
         """Show a player's own deliveries or let a GM inspect another player's."""
         owner_id = player.id if player else interaction.user.id
         try:
-            ledger.authorize(interaction.guild_id, roles(interaction.user), interaction.user.id, owner_id)
+            require_player_access(interaction, owner_id)
             async with async_session_maker() as session:
                 character = await ledger.active_character(session, owner_id)
                 deliveries = await inventory_delivery.recent_deliveries(session, character.id)

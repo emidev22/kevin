@@ -18,7 +18,9 @@ async def test_autocomplete_from_limits_choices_and_uses_current_input(monkeypat
     query = AsyncMock(return_value=[f"Cohort {index}" for index in range(30)])
     autocomplete = autocomplete_from(query)
 
-    choices = await autocomplete(MagicMock(), "Co")
+    monkeypatch.setattr("src.config.settings.DISCORD_GUILD_ID", 1)
+    assert await autocomplete(MagicMock(guild_id=None), "Co") == []
+    choices = await autocomplete(MagicMock(guild_id=1), "Co")
 
     query.assert_awaited_once_with(session, "Co")
     assert len(choices) == 25

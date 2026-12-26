@@ -8,9 +8,8 @@ from typing import TYPE_CHECKING, Literal
 from sqlmodel import col, select
 
 from src.application import crafting, purchases, sales, shop_catalog
-from src.application.campaign_access import lock_member
+from src.application.campaign_access import is_campaign_guild, lock_member
 from src.application.ledger import active_character
-from src.config import settings
 from src.integrations.foundry import APIError, FoundryClientError
 from src.integrations.foundry.models import AddItem, RemoveItem
 from src.models.inventory_delivery import InventoryDelivery
@@ -31,7 +30,7 @@ class DeliveryError(ValueError):
 
 def require_campaign_guild(guild_id: int | None) -> None:
     """Allow inventory changes from the campaign server."""
-    if guild_id is None or guild_id != settings.DISCORD_GUILD_ID:
+    if not is_campaign_guild(guild_id):
         raise DeliveryError("Use this command in the campaign server.")
 
 

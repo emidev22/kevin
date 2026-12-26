@@ -12,7 +12,7 @@ from src.database import async_session_maker
 from src.utils import log
 from src.views.discord.approvals import approval_view, notify_gms, pending_application_id
 from src.views.discord.character_ledgers import ensure_character_ledger
-from src.views.discord.permissions import roles
+from src.views.discord.permissions import campaign_guild, permission, roles
 
 
 async def notify_foundry_ready(member: discord.Member) -> bool:
@@ -31,11 +31,13 @@ class RegistrationCog(commands.GroupCog, group_name="register", group_descriptio
     """Player applications and GM review."""
 
     @app_commands.command(name="player", description="Apply to join the campaign.")
+    @permission("any")
+    @campaign_guild()
     async def player(self, interaction: discord.Interaction, player_name: app_commands.Range[str, 1, 80]) -> None:
         """Open or reuse the current application workflow."""
         name = player_name.strip()
-        if not interaction.guild_id or interaction.guild_id != settings.DISCORD_GUILD_ID or not name:
-            await interaction.response.send_message("Apply from the campaign server with a display name.")
+        if not name:
+            await interaction.response.send_message("Enter a display name.")
             return
         is_gm = campaign_access.can_review(interaction.guild_id, roles(interaction.user))
         if is_gm:
@@ -72,11 +74,13 @@ class RegistrationCog(commands.GroupCog, group_name="register", group_descriptio
                 await interaction.response.send_message(message)
 
     @app_commands.command(name="character", description="Register a character and create its named actor in Foundry.")
+    @permission("player")
+    @campaign_guild()
     async def character(self, interaction: discord.Interaction, name: app_commands.Range[str, 1, 80]) -> None:
         """Register the caller's character and link its Foundry actor."""
         name = name.strip()
-        if not interaction.guild_id or interaction.guild_id != settings.DISCORD_GUILD_ID or not name:
-            await interaction.response.send_message("Apply from the campaign server with a name.")
+        if not name:
+            await interaction.response.send_message("Enter a character name.")
             return
         await interaction.response.defer()
         try:
@@ -96,6 +100,8 @@ class RegistrationCog(commands.GroupCog, group_name="register", group_descriptio
         await interaction.followup.send(message, allowed_mentions=discord.AllowedMentions.none())
 
     @app_commands.command(name="retire", description="Retire a member's active character or mark it deceased.")
+    @permission("gm")
+    @campaign_guild()
     async def retire(self, interaction: discord.Interaction, member: discord.Member, deceased: bool = False) -> None:
         """Close a character without removing its history."""
         await interaction.response.defer()
@@ -123,6 +129,8 @@ class RegistrationCog(commands.GroupCog, group_name="register", group_descriptio
         ]
 
     @app_commands.command(name="revive", description="Restore a retired or deceased character to active play.")
+    @permission("gm")
+    @campaign_guild()
     @app_commands.describe(member="Character owner", character="Select a retired or deceased character by name")
     @app_commands.autocomplete(character=revive_choices)
     async def revive(self, interaction: discord.Interaction, member: discord.Member, character: str) -> None:
@@ -142,11 +150,10 @@ class RegistrationCog(commands.GroupCog, group_name="register", group_descriptio
         await interaction.followup.send(message)
 
     @app_commands.command(name="pending", description="List player applications awaiting GM review.")
+    @permission("gm")
+    @campaign_guild()
     async def pending(self, interaction: discord.Interaction) -> None:
         """Show the oldest applications to campaign GMs."""
-        if not campaign_access.can_review(interaction.guild_id, roles(interaction.user)):
-            await interaction.response.send_message("GM access required.")
-            return
         async with async_session_maker() as session:
             records = await onboarding.pending_applications(session)
         message = "\n".join(
@@ -157,6 +164,8 @@ class RegistrationCog(commands.GroupCog, group_name="register", group_descriptio
         )
 
     @app_commands.command(name="approve", description="Approve a player application.")
+    @permission("gm")
+    @campaign_guild()
     async def approve(self, interaction: discord.Interaction, member: discord.Member) -> None:
         """Commit approval before contacting Foundry."""
         await interaction.response.defer()
@@ -175,6 +184,8 @@ class RegistrationCog(commands.GroupCog, group_name="register", group_descriptio
         await interaction.followup.send(message)
 
     @app_commands.command(name="reject", description="Reject a player application privately.")
+    @permission("gm")
+    @campaign_guild()
     async def reject(
         self,
         interaction: discord.Interaction,
@@ -203,6 +214,8 @@ class RegistrationCog(commands.GroupCog, group_name="register", group_descriptio
         await interaction.response.send_message(message)
 
     @app_commands.command(name="retry", description="Retry an approved member's Foundry setup.")
+    @permission("gm")
+    @campaign_guild()
     async def retry(self, interaction: discord.Interaction, member: discord.Member, character: bool = False) -> None:
         """Reconcile the same documents and resend the Foundry link if requested."""
         await interaction.response.defer()
@@ -214,8 +227,6 @@ class RegistrationCog(commands.GroupCog, group_name="register", group_descriptio
         self, interaction: discord.Interaction, member: discord.Member, *, character: bool, resend_link: bool = False
     ) -> str:
         """Report provisioning and notification separately from approval."""
-        if not campaign_access.can_review(interaction.guild_id, roles(interaction.user)):
-            return "GM access required."
         ledger_message = await self.setup_ledger(member) if character else ""
         try:
             async with async_session_maker() as session:

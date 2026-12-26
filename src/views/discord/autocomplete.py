@@ -7,6 +7,8 @@ from typing import TYPE_CHECKING
 
 from discord import Interaction, app_commands
 
+from src.application.campaign_access import is_campaign_guild
+
 if TYPE_CHECKING:
     from sqlmodel.ext.asyncio.session import AsyncSession
 
@@ -21,6 +23,8 @@ def autocomplete_from(
     async def autocomplete(interaction: Interaction, current: str) -> list[app_commands.Choice[str]]:
         from src.database import async_session_maker
 
+        if not is_campaign_guild(interaction.guild_id):
+            return []
         async with async_session_maker() as session:
             matches = await query(session, current)
 

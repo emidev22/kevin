@@ -13,7 +13,7 @@ from src.services.cohort_service import CohortService
 from src.services.player_service import PlayerService
 from src.utils import log
 from src.views.discord.autocomplete import autocomplete_from
-from src.views.discord.permissions import roles
+from src.views.discord.permissions import campaign_guild, permission, roles
 
 cohort_autocomplete = autocomplete_from(CohortService.list_matching_cohort_names)
 
@@ -67,6 +67,8 @@ class InfoCog(
     """Commands for looking up campaign information."""
 
     @app_commands.command(name="player", description="Show information about a registered player.")
+    @permission("any")
+    @campaign_guild()
     async def player(
         self,
         interaction: discord.Interaction,
@@ -100,6 +102,8 @@ class InfoCog(
         await interaction.response.send_message(embed=embed)
 
     @app_commands.command(name="character", description="Show a player's active character.")
+    @permission("any")
+    @campaign_guild()
     async def character(
         self,
         interaction: discord.Interaction,
@@ -117,6 +121,8 @@ class InfoCog(
         return await cohort_autocomplete(interaction, current)
 
     @app_commands.command(name="cohort", description="Show information about a campaign cohort.")
+    @permission("any")
+    @campaign_guild()
     @app_commands.autocomplete(cohort_name=cohort_name_autocomplete)
     async def cohort(
         self,

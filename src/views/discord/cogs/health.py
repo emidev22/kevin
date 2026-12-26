@@ -10,12 +10,15 @@ from discord.ext import commands
 
 from src.config import settings
 from src.database import check_database_connection
+from src.views.discord.permissions import campaign_guild, permission
 
 
 class HealthCog(commands.Cog):
     """Commands for checking bot and dependency health."""
 
     @app_commands.command(name="hello", description="Say hello and check bot & database status.")
+    @permission("any")
+    @campaign_guild()
     async def hello(self, interaction: discord.Interaction) -> None:
         """Greet the user and report database and gateway latency."""
         db_start = time.perf_counter()

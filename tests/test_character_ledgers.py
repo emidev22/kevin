@@ -104,7 +104,7 @@ async def test_registration_creates_one_ledger_and_gain_updates_it(ledger_enviro
     assert "Ledger check" in receipt.description
     assert "**Credits** 25" in env.starter.edit.call_args.kwargs["content"]
 
-    await group.get_command("sync").callback(interaction)
+    await resources.sync.callback(interaction)
     env.thread.send.assert_awaited_once()
     env.forum.create_thread.assert_awaited_once()
 

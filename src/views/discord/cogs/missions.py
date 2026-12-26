@@ -10,7 +10,7 @@ from discord import app_commands
 from discord.ext import commands
 
 from src.application import ledger, missions
-from src.application.campaign_access import can_review
+from src.application.campaign_access import can_review, is_campaign_guild
 from src.config import settings
 from src.database import async_session_maker
 from src.models.cohort import Cohort
@@ -18,7 +18,7 @@ from src.models.cycle import Cycle, CycleStatus
 from src.models.mission import Mission
 from src.services.cohort_service import CohortService
 from src.utils import log
-from src.views.discord.permissions import roles
+from src.views.discord.permissions import campaign_guild, permission, roles
 
 
 def announcement(mission: Mission, cycle: Cycle, cohort: Cohort, roster: list[int]) -> str:
@@ -117,17 +117,10 @@ class SignupView(discord.ui.View):
 
     def __init__(self) -> None:
         super().__init__(timeout=None)
-    async def interaction_check(self, interaction: discord.Interaction) -> bool:
-        """Check the invoking GM's current campaign role."""
-        if can_review(interaction.guild_id, roles(interaction.user)):
-            return True
-        await interaction.response.send_message("GM access required.")
-        return False
-
 
     async def change(self, interaction: discord.Interaction, action: missions.Action) -> None:
         """Commit the roster before updating the affected announcements."""
-        if interaction.guild_id != settings.DISCORD_GUILD_ID or interaction.message is None:
+        if not is_campaign_guild(interaction.guild_id) or interaction.message is None:
             await interaction.response.send_message("Use the campaign announcement.")
             return
         await interaction.response.defer(thinking=True)
@@ -170,6 +163,8 @@ class MissionsCog(commands.GroupCog, group_name="mission", group_description="Ma
         return [app_commands.Choice(name=name, value=name) for name in names if len(name) <= 100]
 
     @app_commands.command(description="Publish a mission in the current cycle.")
+    @permission("any")
+    @campaign_guild()
     @app_commands.autocomplete(cohort=cohort_choices)
     async def publish(
         self,
@@ -198,6 +193,8 @@ class MissionsCog(commands.GroupCog, group_name="mission", group_description="Ma
         await interaction.followup.send(f"Mission ID `{mission.id}` · {result}")
 
     @app_commands.command(description="Retry a mission announcement or update its roster.")
+    @permission("any")
+    @campaign_guild()
     async def refresh(self, interaction: discord.Interaction, mission_id: str) -> None:
         """Repair the Discord presentation from saved state."""
         await interaction.response.defer()
@@ -209,6 +206,8 @@ class MissionsCog(commands.GroupCog, group_name="mission", group_description="Ma
         await interaction.followup.send(await update(interaction.client, target))
 
     @app_commands.command(description="Cancel your mission and release its player slots.")
+    @permission("any")
+    @campaign_guild()
     async def cancel(self, interaction: discord.Interaction, mission_id: str) -> None:
         """Cancel a mission as its assigned GM."""
         await interaction.response.defer()

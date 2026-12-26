@@ -11,6 +11,7 @@ from src.application.seeder import ensure_default_cohort
 from src.config import settings
 from src.database import async_session_maker, check_database_connection
 from src.utils import log, setup_logging
+from src.views.discord.permissions import AccessDenied
 
 DISCORD_EXTENSIONS = (
     "src.views.discord.approvals",
@@ -51,6 +52,13 @@ class KevinBot(commands.Bot):
             log.error("🛑 Startup failed: PostgreSQL is unreachable.")
             sys.exit(1)
         log.success("✅ PostgreSQL connected successfully.")
+
+        @self.tree.error
+        async def command_error(interaction: discord.Interaction, error: discord.app_commands.AppCommandError) -> None:
+            if isinstance(error, AccessDenied):
+                await interaction.response.send_message(str(error))
+                return
+            await discord.app_commands.CommandTree.on_error(self.tree, interaction, error)
 
         # Ensure the default campaign cohort exists.
         async with async_session_maker() as session:
