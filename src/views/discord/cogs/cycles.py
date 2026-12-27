@@ -210,12 +210,17 @@ class CyclesCog(commands.GroupCog, group_name="cycle", group_description="Manage
             start_date = cycles.parse_date(start, timezone=settings.CYCLE_TIMEZONE)
             end_date = cycles.parse_date(end, timezone=settings.CYCLE_TIMEZONE)
         except ValueError as exc:
-            await interaction.response.send_message(str(exc))
+            await interaction.response.send_message(
+                str(exc), ephemeral=interaction.channel_id == settings.DISCORD_CYCLE_CHANNEL_ID
+            )
             return
         if end_date < start_date:
-            await interaction.response.send_message("The end date must be on or after the start date.")
+            await interaction.response.send_message(
+                "The end date must be on or after the start date.",
+                ephemeral=interaction.channel_id == settings.DISCORD_CYCLE_CHANNEL_ID,
+            )
             return
-        await interaction.response.defer()
+        await interaction.response.defer(ephemeral=interaction.channel_id == settings.DISCORD_CYCLE_CHANNEL_ID)
         try:
             async with async_session_maker() as session:
                 cycle = await cycles.open_cycle(
@@ -249,14 +254,16 @@ class CyclesCog(commands.GroupCog, group_name="cycle", group_description="Manage
             result += "\n" + "\n".join(
                 f"{discord.utils.escape_markdown(name)}: {number}" for name, number in cohort_counts
             )
-        await interaction.response.send_message(result)
+        await interaction.response.send_message(
+            result, ephemeral=interaction.channel_id == settings.DISCORD_CYCLE_CHANNEL_ID
+        )
 
     @app_commands.command(name="publish", description="Retry a missing cycle announcement (GM only).")
     @permission("gm")
     @campaign_guild()
     async def publish_command(self, interaction: discord.Interaction) -> None:
         """Retry publication when opening could not post an announcement."""
-        await interaction.response.defer()
+        await interaction.response.defer(ephemeral=interaction.channel_id == settings.DISCORD_CYCLE_CHANNEL_ID)
         async with async_session_maker() as session:
             cycle = await cycles.current(session)
         if cycle is None:
@@ -271,7 +278,7 @@ class CyclesCog(commands.GroupCog, group_name="cycle", group_description="Manage
     @campaign_guild()
     async def close(self, interaction: discord.Interaction) -> None:
         """Close the current cycle while preserving its history."""
-        await interaction.response.defer()
+        await interaction.response.defer(ephemeral=interaction.channel_id == settings.DISCORD_CYCLE_CHANNEL_ID)
         async with async_session_maker() as session:
             try:
                 cycle = await cycles.close_cycle(session)
@@ -286,7 +293,7 @@ class CyclesCog(commands.GroupCog, group_name="cycle", group_description="Manage
         for mission_id in ids:
             try:
                 await missions.refresh(self.bot, mission_id)
-            except (discord.HTTPException, MissionError):
+            except discord.HTTPException, MissionError:
                 result += f" Use /mission refresh for `{mission_id}`."
         await interaction.followup.send(result)
 
@@ -299,9 +306,11 @@ class CyclesCog(commands.GroupCog, group_name="cycle", group_description="Manage
         try:
             end_date = cycles.parse_date(end, timezone=settings.CYCLE_TIMEZONE)
         except ValueError as exc:
-            await interaction.response.send_message(str(exc))
+            await interaction.response.send_message(
+                str(exc), ephemeral=interaction.channel_id == settings.DISCORD_CYCLE_CHANNEL_ID
+            )
             return
-        await interaction.response.defer()
+        await interaction.response.defer(ephemeral=interaction.channel_id == settings.DISCORD_CYCLE_CHANNEL_ID)
         async with async_session_maker() as session:
             try:
                 cycle = await cycles.extend_cycle(session, end_date)

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from uuid import UUID
+from typing import TYPE_CHECKING
 
 import discord
 from discord import app_commands
@@ -19,6 +19,9 @@ from src.models.mission import Mission
 from src.services.cohort_service import CohortService
 from src.utils import log
 from src.views.discord.permissions import campaign_guild, permission, roles
+
+if TYPE_CHECKING:
+    from uuid import UUID
 
 
 def announcement(mission: Mission, cycle: Cycle, cohort: Cohort, roster: list[int]) -> str:
@@ -65,31 +68,48 @@ async def publish_announcement(channel: discord.TextChannel, mission_id: UUID) -
     return message
 
 
-async def ensure_discussion(channel: discord.TextChannel, mission_id: UUID, message: discord.Message) -> None:
-    """Recover the thread by its starter message ID before creating one."""
+async def ensure_discussion(
+    channel: discord.TextChannel, mission_id: UUID, message: discord.Message, *, repair: bool
+) -> None:
+    """Recover the thread and post its ID once, including on legacy threads."""
     async with async_session_maker() as session:
         mission = await session.get(Mission, mission_id)
-        if mission is None or mission.cancelled or mission.thread_id is not None:
+        if mission is None or mission.cancelled:
             return
+        thread_id = mission.thread_id
         title = mission.title[:100]
+    if thread_id is not None and not repair:
+        return
     thread = message.thread
     if thread is None:
         try:
-            existing = await channel.guild.fetch_channel(message.id)
+            existing = await channel.guild.fetch_channel(thread_id or message.id)
         except discord.NotFound:
+            if thread_id is not None:
+                raise missions.MissionError("The saved discussion thread is missing.") from None
             thread = await message.create_thread(name=title)
         else:
             if not isinstance(existing, discord.Thread):
                 raise missions.MissionError("The discussion channel is unavailable.")
             thread = existing
-    async with async_session_maker() as session:
-        saved = await session.get(Mission, mission_id)
-        assert saved is not None
-        saved.thread_id = thread.id
-        await session.commit()
+    marker = f"Mission ID `{mission_id}`"
+    async for post in thread.history(limit=None, oldest_first=True):
+        if post.author.id == message.author.id and post.content.startswith(marker):
+            break
+    else:
+        await thread.send(
+            f"{marker}\nGMs can use `/mission refresh` here. The assigned GM can use `/mission cancel`.",
+            allowed_mentions=discord.AllowedMentions.none(),
+        )
+    if thread_id is None:
+        async with async_session_maker() as session:
+            saved = await session.get(Mission, mission_id)
+            assert saved is not None
+            saved.thread_id = thread.id
+            await session.commit()
 
 
-async def refresh(client: discord.Client, mission_id: UUID) -> str:
+async def refresh(client: discord.Client, mission_id: UUID, *, repair: bool = False) -> str:
     """Serialize publication and repair within the running bot."""
     channel_id = settings.DISCORD_CYCLE_CHANNEL_ID
     channel = client.get_channel(channel_id) if channel_id else None
@@ -99,14 +119,14 @@ async def refresh(client: discord.Client, mission_id: UUID) -> str:
         message = await publish_announcement(channel, mission_id)
         if message is None:
             return "This mission closed before publication."
-        await ensure_discussion(channel, mission_id, message)
+        await ensure_discussion(channel, mission_id, message, repair=repair)
         return message.jump_url
 
 
-async def update(client: discord.Client, mission_id: UUID) -> str:
+async def update(client: discord.Client, mission_id: UUID, *, repair: bool = False) -> str:
     """Keep committed signups available for repair after a Discord failure."""
     try:
-        return await refresh(client, mission_id)
+        return await refresh(client, mission_id, repair=repair)
     except (discord.HTTPException, missions.MissionError) as exc:
         log.warning("Mission {} update failed: {}", mission_id, exc)
         return f"Discord update pending. A GM can use /mission refresh with ID `{mission_id}`."
@@ -121,19 +141,21 @@ class SignupView(discord.ui.View):
     async def change(self, interaction: discord.Interaction, action: missions.Action) -> None:
         """Commit the roster before updating the affected announcements."""
         if not is_campaign_guild(interaction.guild_id) or interaction.message is None:
-            await interaction.response.send_message("Use the campaign announcement.")
+            await interaction.response.send_message("Use the campaign announcement.", ephemeral=True)
             return
-        await interaction.response.defer(thinking=True)
+        await interaction.response.defer(thinking=True, ephemeral=True)
         try:
             async with async_session_maker() as session:
                 target, previous = await missions.signup(session, interaction.message.id, interaction.user.id, action)
         except (missions.MissionError, ledger.LedgerError) as exc:
-            await interaction.followup.send(str(exc))
+            await interaction.followup.send(str(exc), ephemeral=True)
             return
         result = await update(interaction.client, target)
         if previous:
             result += "\n" + await update(interaction.client, previous)
-        await interaction.followup.send(f"Roster updated. {result}", allowed_mentions=discord.AllowedMentions.none())
+        await interaction.followup.send(
+            f"Roster updated. {result}", ephemeral=True, allowed_mentions=discord.AllowedMentions.none()
+        )
 
     @discord.ui.button(label="Join", custom_id="mission:join", style=discord.ButtonStyle.success)
     async def join(self, interaction: discord.Interaction, button: discord.ui.Button[discord.ui.View]) -> None:
@@ -163,7 +185,7 @@ class MissionsCog(commands.GroupCog, group_name="mission", group_description="Ma
         return [app_commands.Choice(name=name, value=name) for name in names if len(name) <= 100]
 
     @app_commands.command(description="Publish a mission in the current cycle.")
-    @permission("any")
+    @permission("gm")
     @campaign_guild()
     @app_commands.autocomplete(cohort=cohort_choices)
     async def publish(
@@ -178,9 +200,11 @@ class MissionsCog(commands.GroupCog, group_name="mission", group_description="Ma
         """Assign a GM and publish an announcement with a discussion thread."""
         assigned = gm or interaction.user
         if not can_review(interaction.guild_id, roles(assigned)):
-            await interaction.response.send_message("Choose a GM from this campaign.")
+            await interaction.response.send_message(
+                "Choose a GM from this campaign.", ephemeral=interaction.channel_id == settings.DISCORD_CYCLE_CHANNEL_ID
+            )
             return
-        await interaction.response.defer()
+        await interaction.response.defer(ephemeral=interaction.channel_id == settings.DISCORD_CYCLE_CHANNEL_ID)
         try:
             async with async_session_maker() as session:
                 mission = await missions.create(
@@ -193,29 +217,32 @@ class MissionsCog(commands.GroupCog, group_name="mission", group_description="Ma
         await interaction.followup.send(f"Mission ID `{mission.id}` · {result}")
 
     @app_commands.command(description="Retry a mission announcement or update its roster.")
-    @permission("any")
+    @permission("gm")
     @campaign_guild()
-    async def refresh(self, interaction: discord.Interaction, mission_id: str) -> None:
+    @app_commands.describe(mission_id="Required outside the mission thread")
+    async def refresh(self, interaction: discord.Interaction, mission_id: str | None = None) -> None:
         """Repair the Discord presentation from saved state."""
-        await interaction.response.defer()
+        await interaction.response.defer(ephemeral=interaction.channel_id == settings.DISCORD_CYCLE_CHANNEL_ID)
         try:
-            target = UUID(mission_id)
-        except ValueError:
-            await interaction.followup.send("Use the mission ID from /mission publish.")
+            async with async_session_maker() as session:
+                target = await missions.resolve_id(session, mission_id, interaction.channel_id)
+        except missions.MissionError as exc:
+            await interaction.followup.send(str(exc))
             return
-        await interaction.followup.send(await update(interaction.client, target))
+        await interaction.followup.send(await update(interaction.client, target, repair=True))
 
     @app_commands.command(description="Cancel your mission and release its player slots.")
-    @permission("any")
+    @permission("gm")
     @campaign_guild()
-    async def cancel(self, interaction: discord.Interaction, mission_id: str) -> None:
+    @app_commands.describe(mission_id="Required outside the mission thread")
+    async def cancel(self, interaction: discord.Interaction, mission_id: str | None = None) -> None:
         """Cancel a mission as its assigned GM."""
-        await interaction.response.defer()
+        await interaction.response.defer(ephemeral=interaction.channel_id == settings.DISCORD_CYCLE_CHANNEL_ID)
         try:
-            target = UUID(mission_id)
             async with async_session_maker() as session:
+                target = await missions.resolve_id(session, mission_id, interaction.channel_id)
                 await missions.cancel(session, target, interaction.user.id)
-        except ValueError as exc:
+        except missions.MissionError as exc:
             await interaction.followup.send(str(exc))
             return
         await interaction.followup.send(f"Mission cancelled. {await update(interaction.client, target)}")

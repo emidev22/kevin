@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, Literal
+from uuid import UUID
 
 from sqlmodel import col, select
 
@@ -14,8 +15,6 @@ from src.services.cohort_service import CohortService
 from src.services.player_service import PlayerService
 
 if TYPE_CHECKING:
-    from uuid import UUID
-
     from sqlmodel.ext.asyncio.session import AsyncSession
 
 Action = Literal["join", "leave", "switch"]
@@ -23,6 +22,21 @@ Action = Literal["join", "leave", "switch"]
 
 class MissionError(ValueError):
     """A mission request cannot be completed."""
+
+
+async def resolve_id(session: AsyncSession, mission_id: str | None, channel_id: int | None) -> UUID:
+    """Use an explicit mission ID or the current discussion's saved thread ID."""
+    if mission_id is not None:
+        try:
+            return UUID(mission_id.strip())
+        except ValueError as exc:
+            raise MissionError("Enter a valid mission ID.") from exc
+    if channel_id is not None:
+        query = select(Mission.id).where(Mission.thread_id == channel_id)
+        target = (await session.exec(query)).one_or_none()
+        if target is not None:
+            return target
+    raise MissionError("Run this command in a mission thread or provide a mission ID.")
 
 
 async def create(session: AsyncSession, *, title: str, hook: str, cohort: str, capacity: int, gm_id: int) -> Mission:

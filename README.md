@@ -81,7 +81,7 @@ Basic Discord commands:
 * `/register player` submits your application for GM review. Users with a configured GM role are approved automatically.
 * GMs can use `/mission publish` with a title, hook, cohort, and capacity of 1–25. The optional `gm` defaults to the publisher. Kevin posts in the cycle channel and opens a discussion thread. Give Kevin permission to create public threads there.
 * Players use **Join**, **Leave**, or **Switch** on the destination announcement. Joining requires an active character in the eligible cohort. A player can hold one slot per cycle, independently of GM assignments. Closing the cycle ends signups.
-* Save the mission ID from publication. Use `/mission refresh` to retry a Discord update. The assigned GM can use `/mission cancel` to release the roster.
+* Kevin posts the mission ID inside the discussion thread. Use `/mission refresh` there to retry an update or add the ID to an older thread. The assigned GM can use `/mission cancel` to release the roster. Both commands require the ID outside the thread. Signup feedback and mission and cycle command replies in the announcement channel are private.
 
 * GMs use `/register pending`, `/register approve`, `/register reject`, and `/register retry`.
 * `/register character name:<name>` automatically registers your active character and creates a blank named actor in your personal Foundry folder. Rerun it to resume setup if Foundry was unavailable.

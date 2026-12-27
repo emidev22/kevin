@@ -57,6 +57,11 @@ async def test_command_extensions_register_cogs_and_groups(monkeypatch) -> None:
         assert not bot.tree.get_command("sync").parameters[0].required
         mission_group = bot.tree.get_command("mission")
         assert {command.name for command in mission_group.commands} == {"publish", "refresh", "cancel"}
+        monkeypatch.setattr(onboarding.settings, "DISCORD_GUILD_ID", 100)
+        member = MagicMock(spec=discord.Member, roles=[])
+        for command in mission_group.commands:
+            with pytest.raises(permissions.AccessDenied, match="GM access"):
+                await command.checks[1](MagicMock(guild_id=100, user=member))
         assert {parameter.name for parameter in bot.tree.get_command("buy").parameters} == {
             "item",
             "amount",

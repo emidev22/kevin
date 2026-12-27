@@ -56,7 +56,9 @@ class KevinBot(commands.Bot):
         @self.tree.error
         async def command_error(interaction: discord.Interaction, error: discord.app_commands.AppCommandError) -> None:
             if isinstance(error, AccessDenied):
-                await interaction.response.send_message(str(error))
+                await interaction.response.send_message(
+                    str(error), ephemeral=interaction.channel_id == settings.DISCORD_CYCLE_CHANNEL_ID
+                )
                 return
             await discord.app_commands.CommandTree.on_error(self.tree, interaction, error)
 

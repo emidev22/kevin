@@ -44,3 +44,37 @@ async def test_switch_preserves_existing_slot_until_eligible(monkeypatch, action
             await missions.signup(session, 1, 7, action)
         assert slot.mission_id == previous
         session.commit.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_mission_id_from_thread_or_explicit_argument():
+    target = uuid4()
+    session = MagicMock()
+    session.exec = AsyncMock(return_value=SimpleNamespace(one_or_none=lambda: target))
+    assert await missions.resolve_id(session, None, 123) == target
+    explicit = uuid4()
+    assert await missions.resolve_id(session, str(explicit), 123) == explicit
+    session.exec.assert_awaited_once()
+    with pytest.raises(missions.MissionError, match="mission thread"):
+        await missions.resolve_id(session, None, None)
+    with pytest.raises(missions.MissionError, match="valid mission ID"):
+        await missions.resolve_id(session, "bad", 123)
+
+
+@pytest.mark.asyncio
+async def test_signup_confirmation_is_ephemeral(monkeypatch):
+    from src.views.discord.cogs import missions as cog
+
+    monkeypatch.setattr(cog.settings, "DISCORD_GUILD_ID", 100)
+    session = MagicMock()
+    session.__aenter__ = AsyncMock()
+    session.__aexit__ = AsyncMock()
+    monkeypatch.setattr(cog, "async_session_maker", lambda: session)
+    monkeypatch.setattr(missions, "signup", AsyncMock(return_value=(uuid4(), None)))
+    monkeypatch.setattr(cog, "update", AsyncMock(return_value="link"))
+    interaction = MagicMock(guild_id=100)
+    interaction.response.defer = AsyncMock()
+    interaction.followup.send = AsyncMock()
+    await cog.SignupView().change(interaction, "join")
+    interaction.response.defer.assert_awaited_once_with(thinking=True, ephemeral=True)
+    assert interaction.followup.send.await_args.kwargs["ephemeral"]
